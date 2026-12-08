@@ -198,7 +198,11 @@ return function(test: (string, () -> ()) -> ())
 				R.placeStatue(s, "Pet:Comum:0", 1)
 			end
 			local after = R.petBonus(s).helper
-			R.collect(s, 0, 0, 1)
+			-- a fase 1 é um Anel: o centro (0,0) é ilha inativa, então coleta-se numa
+			-- célula ativa do meio da piscina
+			local cell = s.pool.active[math.floor(#s.pool.active / 2)]
+			local x, z = PoolRules.cellCenter(s.pool, cell)
+			R.collect(s, x, z, 1)
 			return after, s.pets[key].xp
 		end
 		local plain, xpPlain = withPet(false)

@@ -7,6 +7,7 @@ local MetaRules = require("../../src/shared/Logic/MetaRules")
 local StatueRules = require("../../src/shared/Logic/StatueRules")
 
 local R = GameRules.new(Config, PoolRules, PetRules, MetaRules, StatueRules)
+local S = R.Statues -- instância real de StatueRules (chave "Id:Raridade:Grau")
 
 return function(test: (string, () -> ()) -> ())
 	test("Mochilona dobra a capacidade", function()
@@ -101,21 +102,64 @@ return function(test: (string, () -> ()) -> ())
 		assert(clear and clear.assisted and s.bestTime == 0)
 	end)
 
+	test("passe Colecionador chega ao estado e tira do ranking", function()
+		local s = R.newState()
+		assert(not R.hasPass(s, "Collector"))
+		s.passes.Collector = true
+		assert(R.hasPass(s, "Collector"))
+		s.phaseTime = 200
+		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
+		local clear = R.tryAdvance(s)
+		assert(clear and clear.assisted and s.bestTime == 0)
+	end)
+
+	test("produto de estátua entrega 1 lendária garantida, uma vez só, e fica salvo", function()
+		local s = R.newState()
+		assert(R.grantProduct(s, "StatueLegendaryCollector", "s1"))
+		assert(S.count(s.statues, "Coletor:Lendário:0") == 1 and s.paid)
+		assert(not R.grantProduct(s, "StatueLegendaryCollector", "s1"))
+		assert(S.count(s.statues, "Coletor:Lendário:0") == 1)
+		assert(R.grantProduct(s, "StatueLegendaryCollector", "s2"))
+		assert(S.count(s.statues, "Coletor:Lendário:0") == 2)
+		local loaded = R.deserialize(R.serialize(s))
+		assert(S.count(loaded.statues, "Coletor:Lendário:0") == 2)
+		assert(not R.grantProduct(loaded, "StatueLegendaryCollector", "s1"))
+		s.phaseTime = 200
+		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
+		local clear = R.tryAdvance(s)
+		assert(clear and clear.assisted and s.bestTime == 0)
+	end)
+
+	test("sem StatueRules ligado, a estátua fica pendente sem quebrar a compra", function()
+		local plain = GameRules.new(Config, PoolRules, PetRules, MetaRules)
+		local s = plain.newState()
+		assert(plain.grantProduct(s, "StatueLegendaryCollector", "p1"))
+		assert(s.paid and #s.pendingStatues == 1)
+		assert(s.pendingStatues[1].id == "Coletor" and s.pendingStatues[1].rarity == "Lendário")
+		assert(plain.deliverPendingStatues(s) == 0) -- sem o módulo, continua pendente
+		local loaded = plain.deserialize(plain.serialize(s))
+		assert(#loaded.pendingStatues == 1)
+	end)
+
 	test("produtos têm nomes únicos e apontam para coisas que existem", function()
 		local seen: { [string]: boolean } = {}
 		for _, product in Config.Shop.Products do
 			assert(not seen[product.Id], product.Id)
 			seen[product.Id] = true
 			local item = product :: any
-			assert(item.Pools or item.Boosts or item.Pet, product.Id)
+			assert(item.Pools or item.Boosts or item.Pet or item.Statue, product.Id)
 			if item.Pet then
 				assert(R.Pets.definition(item.Pet), item.Pet)
+			end
+			if item.Statue then
+				assert(type(item.Statue.Id) == "string" and item.Statue.Id ~= "", product.Id)
+				assert(type(item.Statue.Rarity) == "string" and type(item.Statue.Grade) == "number", product.Id)
 			end
 		end
 	end)
 
 	test("passes têm nomes únicos e a regra de cada um existe", function()
-		local known = { Backpack = true, Sell = true, PetSlot = true, Turbo = true, Vip = true }
+		local known = { Backpack = true, Sell = true, PetSlot = true, Turbo = true, Vip = true, Collector = true }
 		local seen: { [string]: boolean } = {}
 		for _, pass in Config.Shop.Passes do
 			assert(known[pass.Id] and not seen[pass.Id], pass.Id)

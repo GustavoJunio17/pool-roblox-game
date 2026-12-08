@@ -37,6 +37,7 @@ export type Product = {
 	Boosts: { string }?,
 	Seconds: number?,
 	Pet: string?,
+	Statue: { Id: string, Rarity: string, Grade: number }?,
 }
 
 export type Cosmetic = {
@@ -85,6 +86,7 @@ local products: { Product } = {
 	{ Id = "Party", Name = "Festa de impulsos", Description = "Moedas x2, Turbo e Mochila por 30 min", Boosts = { "Coins", "Turbo", "Bag" }, Seconds = 1800, Price = 49, ProductId = 0 },
 	{ Id = "PetWhale", Name = "Baleia", Description = "Pet Épico garantido", Pet = "Baleia", Price = 199, ProductId = 0 },
 	{ Id = "PetDragon", Name = "Dragão", Description = "Pet Lendário garantido", Pet = "Dragão", Price = 399, ProductId = 0 },
+	{ Id = "StatueLegendaryCollector", Name = "Estátua Lendária do Coletor", Description = "Estátua Lendária do Coletor garantida (não é sorteio)", Price = 299, ProductId = 0, Statue = { Id = "Coletor", Rarity = "Lendário", Grade = 0 } },
 }
 
 local cosmetics: { Cosmetic } = {
@@ -294,6 +296,10 @@ return {
 		TurboMultiplier = 2,
 		VipSellBonus = 0.25,
 		ExtraPetSlots = 1,
+		-- Efeitos do passe Colecionador. A posse chega ao estado como `passes.Collector`
+		-- (ver GameRules.hasPass); a lógica de pedestal e de chance de estátua é da Frente A.
+		CollectorExtraPedestals = 1,
+		CollectorStatueBonus = 0.1, -- +10% de chance de estátua ao limpar a piscina
 		-- compra única
 		Passes = {
 			{ Id = "Backpack", Name = "Mochilona", Description = "Mochila com o dobro do espaço", Price = 99, GamePassId = 0 },
@@ -301,6 +307,7 @@ return {
 			{ Id = "PetSlot", Name = "Pet extra", Description = "Mais 1 pet equipado", Price = 129, GamePassId = 0 },
 			{ Id = "Turbo", Name = "Turbo para sempre", Description = "Suga o dobro por vez", Price = 199, GamePassId = 0 },
 			{ Id = "Vip", Name = "VIP", Description = "Vendas +25%, sugador e rastro Diamante", Price = 249, GamePassId = 0 },
+			{ Id = "Collector", Name = "Colecionador", Description = "Mais 1 pedestal de estátua e +10% de chance de estátua ao limpar a piscina", Price = 179, GamePassId = 0 },
 		},
 		-- pode comprar várias vezes. Pools = moedas equivalentes a tantas piscinas inteiras da sua fase
 		Products = products,

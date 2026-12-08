@@ -42,6 +42,8 @@ export type State = {
 	passes: { [string]: boolean }, -- vem do Roblox a cada entrada; não é salvo
 	paid: boolean, -- já comprou produto com Robux (não concorre no ranking de tempo)
 	receipts: { string }, -- compras já entregues, para nunca entregar duas vezes
+	statues: any, -- StatueRules.Inventory: estátuas (inventário "Id:Raridade:Grau" -> quantidade)
+	pendingStatues: { any }, -- estátuas de compras pagas sem StatueRules ligado; entregar depois
 	music: number, -- volumes de 0 a 10
 	sfx: number,
 }
@@ -142,6 +144,12 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			bonus.luck *= 1 + pet
 		end
 		return bonus
+	end
+
+	-- Posse de um passe (ex.: hasPass(state, "Collector") — a Frente A lê o Colecionador daqui
+	-- para dar +1 pedestal e +10% de chance de estátua; ver Game.Shop.CollectorExtraPedestals).
+	function R.hasPass(state: State, id: string): boolean
+		return state.passes[id] == true
 	end
 
 	function R.petSlots(state: State): number
@@ -290,6 +298,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			passes = {},
 			paid = false,
 			receipts = {},
+			pendingStatues = {},
 			music = 5,
 			sfx = 8,
 		}
@@ -535,12 +544,38 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			Pets.add(state.pets, key)
 			Pets.equip(state.pets, state.equipped, key, R.petSlots(state))
 		end
+		if product.Statue then
+			-- estátua garantida, não é sorteio. Sem StatueRules ligado, fica pendente em vez
+			-- de se perder (ver deliverPendingStatues).
+			if Statues then
+				Statues.add(state.statues, product.Statue.Id, product.Statue.Rarity, product.Statue.Grade)
+			else
+				table.insert(state.pendingStatues, {
+					id = product.Statue.Id,
+					rarity = product.Statue.Rarity,
+					grade = product.Statue.Grade,
+				})
+			end
+		end
 		state.paid = true
 		table.insert(state.receipts, receipt)
 		while #state.receipts > 60 do
 			table.remove(state.receipts, 1)
 		end
 		return true
+	end
+
+	-- Entrega as estátuas que ficaram pendentes sem StatueRules. Sem efeito sem o módulo.
+	function R.deliverPendingStatues(state: State): number
+		if not Statues or #state.pendingStatues == 0 then
+			return 0
+		end
+		local delivered = #state.pendingStatues
+		for _, statue in state.pendingStatues do
+			Statues.add(state.statues, statue.id, statue.rarity, statue.grade)
+		end
+		table.clear(state.pendingStatues)
+		return delivered
 	end
 
 	function R.rebirthPhase(rebirths: number): number
@@ -569,6 +604,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			version = 2, -- v2: sem base; estátuas e pedestais no lugar
 			paid = state.paid,
 			receipts = table.clone(state.receipts),
+			pendingStatues = table.clone(state.pendingStatues),
 			coins = state.coins,
 			carried = state.carried,
 			carriedValue = state.carriedValue,
@@ -645,6 +681,19 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			for _, receipt in data.receipts do
 				if type(receipt) == "string" then
 					table.insert(state.receipts, receipt)
+				end
+			end
+		end
+		-- Estátuas do inventário já foram restauradas acima por Statues.restore
+		-- (formato "Id:Raridade:Grau" -> quantidade; entradas inválidas são ignoradas).
+		if type(data.pendingStatues) == "table" then
+			for _, statue in data.pendingStatues do
+				if type(statue) == "table" and type(statue.id) == "string" and type(statue.rarity) == "string" then
+					table.insert(state.pendingStatues, {
+						id = statue.id,
+						rarity = statue.rarity,
+						grade = math.floor(num(statue.grade, 0, 0)),
+					})
 				end
 			end
 		end

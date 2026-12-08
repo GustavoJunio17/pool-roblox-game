@@ -23,6 +23,7 @@ local suites: { (test: (string, () -> ()) -> ()) -> () } = {
 	require("./suites/Competition"),
 	require("./suites/Pets"),
 	require("./suites/Shop"),
+	require("./suites/Plots"),
 	require("./suites/Slide"),
 	require("./suites/Meta"),
 	require("./suites/Statues"),
