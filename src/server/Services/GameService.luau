@@ -307,7 +307,21 @@ local function step(player: Player, state: GameRules.State, dt: number)
 	end
 
 	local sucking = false
+	-- Proximidade das bolinhas (0..1): liga o som do aspirador quando o jogador CHEGA
+	-- PERTO, antes de sugar a primeira. 1 em cima das bolinhas, 0 na borda do alcance de
+	-- coleta + 6 studs de margem. Só dentro da própria piscina (Y < 20 e dentro da grade);
+	-- fora dela, 0. O atributo "VacuumNear" vai junto com o "Sucking" abaixo.
+	local vacuumNear = 0
 	if position.Y < 20 then
+		local lx, lz = position.X - plot.x, position.Z - plot.z
+		local half = state.pool.cells * Game.Pool.CellSize / 2
+		if math.abs(lx) <= half and math.abs(lz) <= half then
+			local reach = Rules.stat(state, "Range") + 6
+			local nearest = PoolRules.nearestDistance(state.pool, lx, lz, reach)
+			if nearest ~= nil then
+				vacuumNear = math.clamp(1 - nearest / reach, 0, 1)
+			end
+		end
 		local boost = CompetitionService.CollectMultiplier()
 		local taken, changed = Rules.collect(state, position.X - plot.x, position.Z - plot.z, dt * boost)
 		sucking = taken > 0
@@ -340,6 +354,7 @@ local function step(player: Player, state: GameRules.State, dt: number)
 	end
 
 	player:SetAttribute("Sucking", sucking) -- os clientes ligam o redemoinho do sugador
+	player:SetAttribute("VacuumNear", vacuumNear) -- 0..1: o som do aspirador liga por perto
 
 	-- o que ficou alto demais escorre para o buraco, no jeito de cada tema
 	local flow = Rules.theme(state.phase).Flow

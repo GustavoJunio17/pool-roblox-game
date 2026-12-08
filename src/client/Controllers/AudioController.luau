@@ -24,6 +24,12 @@ local suctionRate = 0 -- pegadas por segundo (suavizado)
 -- Teto em regime permanente: com +1 por pegada e decaimento x0.75 a cada 0.1s, 5 pegadas/s
 -- (uma por tick do servidor) estabilizam a taxa em 1.5; é esse valor que dá força máxima.
 local SUCTION_MAX_RATE = 1.5
+-- Fade do loop de sucção: o volume atual aproxima do alvo a cada update (10x/s) em vez de
+-- ligar/cortar seco — sobe em ~0.3s e desce em ~0.5s.
+local suctionVol = 0 -- fator de volume atual, 0..1 (suavizado)
+local suctionFallback = false -- true quando o aspirador não carregou e o pop assumiu
+local suctionCreatedAt = 0 -- os.clock() de quando o Sound atual foi criado
+local SUCTION_LOAD_TIMEOUT = 5 -- segundos para o aspirador carregar antes do fallback
 
 local function applyMusic()
 	music.Volume = Audio.Music.Volume * volumes.music / 10
@@ -34,25 +40,54 @@ local function updateSuction()
 	if not cue then
 		return
 	end
+	-- Proximidade (0..1) que o servidor manda em "VacuumNear": o som liga quando o jogador
+	-- CHEGA PERTO das bolinhas, antes de sugar a primeira. A taxa de coleta (PoolDelta)
+	-- continua valendo quando já está sugando de fato.
+	local near = Players.LocalPlayer:GetAttribute("VacuumNear")
+	near = if type(near) == "number" then math.clamp(near, 0, 1) else 0
 	local sucking = Players.LocalPlayer:GetAttribute("Sucking") == true
-	local strength = math.clamp(suctionRate / SUCTION_MAX_RATE, 0, 1)
-	if not sucking or strength <= 0.05 or volumes.sfx <= 0 then
+	local rateStrength = math.clamp(suctionRate / SUCTION_MAX_RATE, 0, 1)
+	local force = math.max(near, if sucking then rateStrength else 0)
+	local active = (sucking or near > 0.05) and volumes.sfx > 0
+	-- Alvo de volume: sugando, 30%..100% conforme a força; só perto, sem sugar ainda,
+	-- no máximo 40% — um aspirador em marcha lenta. Pitch perto de 1 (0.9..1.15), porque
+	-- o Suction agora é um loop longo de aspirador, não o pop antigo.
+	local target = 0
+	if active then
+		target = if sucking then 0.3 + 0.7 * force else 0.4 * near
+	end
+	-- Fade suave em direção ao alvo (10 updates/s: sobe em ~0.3s, desce em ~0.5s).
+	local step = if target > suctionVol then 0.1 / 0.3 else 0.1 / 0.5
+	suctionVol = math.clamp(suctionVol + math.clamp(target - suctionVol, -step, step), 0, 1)
+	if suctionVol <= 0.01 then
 		if suctionSound then
 			suctionSound:Stop()
 		end
 		return
 	end
+	-- Fallback: se o aspirador não carregou em ~5s de tentativa, troca pelo pop antigo
+	-- (SuctionFallback) em loop. Nunca tocam dois sons ao mesmo tempo: o Sound atual é
+	-- destruído antes de criar o do fallback. A checagem usa IsLoaded, como o playlist()
+	-- já faz com a música.
+	if suctionSound and not suctionFallback and suctionCreatedAt > 0
+		and os.clock() - suctionCreatedAt > SUCTION_LOAD_TIMEOUT and not suctionSound.IsLoaded then
+		suctionSound:Destroy()
+		suctionSound = nil
+		suctionFallback = true
+	end
 	if not suctionSound then
+		local useCue = if suctionFallback then Audio.Cues.SuctionFallback or cue else cue
 		local sound = Instance.new("Sound")
 		sound.Name = "Suction"
-		sound.SoundId = cue.Id
+		sound.SoundId = useCue.Id
 		sound.Looped = true
 		sound.Parent = SoundService
 		suctionSound = sound
+		suctionCreatedAt = os.clock()
 	end
-	-- pitch/volume sobem com a taxa: mais rápido = sucção mais aguda e mais alta
-	suctionSound.PlaybackSpeed = 0.7 + 0.6 * strength
-	suctionSound.Volume = cue.Volume * (0.3 + 0.7 * strength) * volumes.sfx / 8 -- 8 é o padrão
+	local useCue = if suctionFallback then Audio.Cues.SuctionFallback or cue else cue
+	suctionSound.PlaybackSpeed = 0.9 + 0.25 * force
+	suctionSound.Volume = useCue.Volume * suctionVol * volumes.sfx / 8 -- 8 é o padrão
 	if not suctionSound.IsPlaying then
 		suctionSound:Play()
 	end
@@ -179,6 +214,7 @@ function AudioController.Start()
 		end
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("Sucking"):Connect(updateSuction)
+	Players.LocalPlayer:GetAttributeChangedSignal("VacuumNear"):Connect(updateSuction)
 
 	local wasFull = false
 	local loaded = false

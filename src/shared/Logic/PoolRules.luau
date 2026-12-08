@@ -99,6 +99,25 @@ function PoolRules.contains(pool: Pool, x: number, z: number): boolean
 	return PoolShapes.contains(pool.mask, col, row)
 end
 
+-- Distância (em studs) até a célula ATIVA mais próxima com itens, ou nil se não houver
+-- nenhuma dentro de `maxRadius`. Mede até o centro da célula e ignora inativas e vazias:
+-- é o que o servidor usa para ligar o som do sugador quando o jogador CHEGA PERTO das
+-- bolinhas, antes de sugar a primeira.
+function PoolRules.nearestDistance(pool: Pool, x: number, z: number, maxRadius: number): number?
+	local best: number? = nil
+	local limit = maxRadius * maxRadius
+	for _, i in pool.active do
+		if pool.counts[i] > 0 then
+			local cx, cz = PoolRules.cellCenter(pool, i)
+			local d2 = (cx - x) ^ 2 + (cz - z) ^ 2
+			if d2 <= limit and (best == nil or d2 < best * best) then
+				best = math.sqrt(d2)
+			end
+		end
+	end
+	return best
+end
+
 -- Quantas camadas por coluna de distância tem a cratera que o sugador abre.
 local DIG_SLOPE = 3
 

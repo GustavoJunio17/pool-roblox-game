@@ -23,9 +23,18 @@ local cues: { [string]: Cue } = {
 	-- Nomes novos referenciados por outras frentes (efeitos/integração). Regra: só IDs que já
 	-- existem no projeto; nenhum ID de asset foi inventado. Onde não há um som próprio
 	-- verificado, o campo aponta para o som existente mais próximo, com TODO.
-	-- TODO: trocar pelo ID público definitivo (loop de sucção; hoje reutiliza o pop de coleta,
-	-- tocado em loop com pitch/volume modulados pela taxa de coleta).
-	Suction = { Id = pop, Volume = 0.35, Notes = { 0.5 }, Gap = 0, Loop = true },
+	-- Som de aspirador: "Vacuum Cleaner 3 (SFX)", da Pro Sound Effects,
+	-- rbxassetid://9120361375. ID encontrado numa base de terceiros (rblxdb.com, que afirma
+	-- ter verificado em 04/12/2026 que o áudio ainda toca e está marcado como public-domain);
+	-- NÃO foi confirmado dentro do Studio ainda — o Gustavo precisa ouvir no Studio. Se o
+	-- Roblox não tocar por permissão do áudio, o AudioController volta sozinho para o pop
+	-- antigo (ver SuctionFallback abaixo e o fallback em AudioController).
+	-- É um loop longo de aspirador, então Notes = {1} (pitch perto de 1, modulado só de
+	-- 0.9 a 1.15 pela proximidade/taxa) e não 0.5 como o pop.
+	Suction = { Id = "rbxassetid://9120361375", Volume = 0.5, Notes = { 1 }, Gap = 0, Loop = true },
+	-- Fallback do Suction: o pop que já vem com o Roblox, usado em loop se o aspirador não
+	-- carregar (IsLoaded false após ~5s). Nunca toca junto com o aspirador.
+	SuctionFallback = { Id = pop, Volume = 0.35, Notes = { 0.5 }, Gap = 0, Loop = true },
 	-- Mesmo arpejo do Rare: som de coleta de item raro, com nome próprio para a integração.
 	RarePickup = { Id = pop, Volume = 0.8, Notes = { 2, 2.5, 3 }, Gap = 0.07 },
 	-- Mesma fanfarra do Cleared: som de piscina limpa, com nome próprio para a integração.
