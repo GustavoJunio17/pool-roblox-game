@@ -5,8 +5,9 @@ local GameRules = require("../../src/shared/Logic/GameRules")
 local PoolRules = require("../../src/shared/Logic/PoolRules")
 local PetRules = require("../../src/shared/Logic/PetRules")
 local MetaRules = require("../../src/shared/Logic/MetaRules")
+local StatueRules = require("../../src/shared/Logic/StatueRules")
 
-local R = GameRules.new(Config, PoolRules, PetRules, MetaRules)
+local R = GameRules.new(Config, PoolRules, PetRules, MetaRules, StatueRules)
 local P = R.Pets
 
 local function fixed(v: number): () -> number

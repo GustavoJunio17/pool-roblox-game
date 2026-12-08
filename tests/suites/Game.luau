@@ -5,8 +5,9 @@ local Layout = require("../../src/shared/Logic/Layout")
 local PoolRules = require("../../src/shared/Logic/PoolRules")
 local PetRules = require("../../src/shared/Logic/PetRules")
 local MetaRules = require("../../src/shared/Logic/MetaRules")
+local StatueRules = require("../../src/shared/Logic/StatueRules")
 
-local R = GameRules.new(Config, PoolRules, PetRules, MetaRules)
+local R = GameRules.new(Config, PoolRules, PetRules, MetaRules, StatueRules)
 
 return function(test: (string, () -> ()) -> ())
 	test("piscinas começam em mil e seguem 5k, 10k, 20k, 50k... sem parar", function()

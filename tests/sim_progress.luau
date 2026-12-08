@@ -1,15 +1,16 @@
 --!strict
--- Quando as coisas novas ficam ao alcance: ovos, pets, construções. Jogador ativo que pega raros,
--- cumpre missões, abre ovos assim que pode e compra sempre o que for mais barato (melhoria ou
--- construção). Execução: luau tests/sim_progress.luau
+-- Quando as coisas novas ficam ao alcance: ovos, pets e estátuas. Jogador ativo que pega raros,
+-- cumpre missões, abre ovos assim que pode e compra sempre a melhoria mais barata.
+-- Execução: luau tests/sim_progress.luau
 
 local Config = require("../src/shared/Config/Game")
 local GameRules = require("../src/shared/Logic/GameRules")
 local PoolRules = require("../src/shared/Logic/PoolRules")
 local PetRules = require("../src/shared/Logic/PetRules")
 local MetaRules = require("../src/shared/Logic/MetaRules")
+local StatueRules = require("../src/shared/Logic/StatueRules")
 
-local R = GameRules.new(Config, PoolRules, PetRules, MetaRules)
+local R = GameRules.new(Config, PoolRules, PetRules, MetaRules, StatueRules)
 local M, P = R.Meta, R.Pets
 local HOURS = 3
 local STEP = 0.2
@@ -44,18 +45,6 @@ local function spend()
 				end
 			end
 		end
-		for _, def in Config.Base.Buildings do
-			local cost = M.buildCost(s, def.Id)
-			if cost and cost < price then
-				price, buy = cost, function()
-					local ok = M.build(s, def.Id)
-					if ok then
-						first(string.format("%s nível %d", def.Name, s.buildings[def.Id]))
-					end
-					return ok
-				end
-			end
-		end
 		if not buy or not buy() then
 			return
 		end
@@ -81,7 +70,6 @@ while t < HOURS * 3600 do
 	gemsEarned += s.gems - before
 	t += STEP
 	s.phaseTime += STEP
-	M.produce(s, R.itemValue(s.phase, s.rebirths), STEP)
 	rareClock += STEP * R.luck(s)
 	if rareClock >= Config.Rares.RespawnSeconds then
 		rareClock = 0
@@ -117,11 +105,10 @@ while t < HOURS * 3600 do
 		t += walk
 		s.phaseTime += walk
 		R.sell(s)
-		M.collectBank(s)
 		spend()
 	end
 
-	if R.tryAdvance(s) then
+	if R.tryAdvance(s, random) then
 		cursor = 1
 		if R.rebirth(s) then
 			first("rebirth " .. s.rebirths)
@@ -130,12 +117,17 @@ while t < HOURS * 3600 do
 
 	if t >= nextReport then
 		local bonus = R.petBonus(s)
-		local built = 0
-		for _, level in s.buildings do
-			built += level
+		local statues = 0
+		for _, n in s.statues do
+			statues += n
 		end
-		print(string.format("%3.0f min | rebirth %d fase %2d | gemas ganhas %4d, ovos %3d | pets +%3.0f%% coleta +%3.0f%% venda | base %2d/18",
-			t / 60, s.rebirths, s.phase, gemsEarned, eggs, bonus.helper * 100, bonus.value * 100, built))
+		for _, key in s.pedestals do
+			if key ~= "" then
+				statues += 1
+			end
+		end
+		print(string.format("%3.0f min | rebirth %d fase %2d | gemas ganhas %4d, ovos %3d | pets +%3.0f%% coleta +%3.0f%% venda | estátuas %d",
+			t / 60, s.rebirths, s.phase, gemsEarned, eggs, bonus.helper * 100, bonus.value * 100, statues))
 		nextReport += if nextReport < 1800 then 300 else 1800
 	end
 end

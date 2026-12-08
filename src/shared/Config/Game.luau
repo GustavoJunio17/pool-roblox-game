@@ -201,34 +201,55 @@ return {
 	-- Visuais: Slot "Skin" (sugador) ou "Trail" (rastro). Preço 0/0 = grátis.
 	Cosmetics = cosmetics,
 
-	-- A base atrás de cada piscina. Construções ficam para sempre (rebirth não apaga).
-	Base = {
-		BankSeconds = 900, -- o cofre da usina enche em 15 min
-		OfflineFraction = 0.5,
+	-- Jardim das Estátuas, atrás de cada piscina. Estátuas caem ao limpar a piscina e ficam para
+	-- sempre (rebirth não apaga); só a estátua no pedestal dá buff. Pedestais: 6 iniciais, +1 com
+	-- o passe Colecionador (o passe é da Frente D; aqui só se lê `passes.Collector`).
+	Statues = {
+		BaseSlots = 6,
+		PassSlots = 1,
+		MaxSlots = 8,
+		DropChance = 0.55, -- chance de ganhar uma estátua ao limpar a piscina
+		PassDropBonus = 0.10, -- a mais com o passe Colecionador
 		Width = 56,
 		Depth = 50,
-		Gap = 6, -- distância entre a borda da piscina e o começo da base
-		BankSpot = { -7, 7 }, -- placa que recolhe o cofre da usina
-		Colors = {
-			{ 205, 200, 190 }, { 120, 200, 235 }, { 245, 150, 190 }, { 150, 215, 130 },
-			{ 255, 205, 90 }, { 170, 130, 235 }, { 235, 110, 100 }, { 70, 80, 105 },
+		Gap = 6, -- distância entre a borda da piscina e o começo do jardim
+		-- posição {u, v} de cada pedestal (u = de lado, v = para o fundo, a partir do começo)
+		Spots = {
+			{ -21, 12 }, { -7, 12 }, { 7, 12 }, { 21, 12 },
+			{ -21, 28 }, { -7, 28 }, { 7, 28 }, { 21, 28 },
 		},
-		-- enfeites que aparecem no quintal conforme a soma dos níveis cresce (só visual)
-		Milestones = {
-			{ Levels = 3, Name = "Canteiros de flores" },
-			{ Levels = 6, Name = "Área de lazer" },
-			{ Levels = 10, Name = "Bandeirinhas" },
-			{ Levels = 14, Name = "Palmeiras" },
-			{ Levels = 18, Name = "Coroa dourada" },
+		-- Raridade: Mult = multiplicador do buff; Weight = peso no sorteio (fase 1).
+		-- A cada fase, Lendário ganha +0.3pp e Épico +0.2pp (tirados do Comum), até os tetos.
+		Rarities = {
+			{ Name = "Comum", Mult = 1, Weight = 55 },
+			{ Name = "Raro", Mult = 1.8, Weight = 27 },
+			{ Name = "Épico", Mult = 3, Weight = 13 },
+			{ Name = "Lendário", Mult = 5, Weight = 5 },
 		},
-		-- Values = efeito em cada nível
-		Buildings = {
-			{ Id = "Plant", Spot = { -18, 13 }, Name = "Usina", Icon = "🏭", Text = "Gera moedas sozinha (valor de %g itens/s)", Values = { 0.6, 2, 6 }, Costs = { 500, 60000, 2500000 } },
-			{ Id = "House", Spot = { 0, 40 }, Name = "Casa", Icon = "🏠", Text = "Usina rende fora do jogo por %g h", Values = { 1, 4, 10 }, Costs = { 2000, 100000, 4000000 } },
-			{ Id = "Garden", Spot = { 18, 13 }, Name = "Jardim", Icon = "🌷", Text = "Vendas +%g%%", Values = { 10, 22, 40 }, Costs = { 1000, 75000, 2000000 } },
-			{ Id = "Fountain", Spot = { 0, 22 }, Name = "Fonte da Sorte", Icon = "⛲", Text = "Raros +%g%% mais rápido", Values = { 25, 60, 120 }, Costs = { 3500, 150000, 5000000 } },
-			{ Id = "PetHouse", Spot = { 18, 37 }, Name = "Cantinho Pet", Icon = "🐾", Text = "Pets treinam x%g (nível 3: +1 vaga)", Values = { 1.5, 2, 3 }, Costs = { 6000, 200000, 8000000 } },
-			{ Id = "Statue", Spot = { -18, 37 }, Name = "Estátua do Sugador", Icon = "🗿", Text = "Coleta +%g%%", Values = { 8, 18, 30 }, Costs = { 9000, 300000, 12000000 } },
+		LegendaryPerPhase = 0.3,
+		LegendaryCap = 12,
+		EpicPerPhase = 0.2,
+		EpicCap = 20,
+		-- Grau: 0 Normal, 1 Dourada, 2 Arco-íris. FuseCount iguais viram uma do grau acima.
+		Grades = {
+			{ Name = "", Mult = 1 },
+			{ Name = "Dourada", Mult = 2.2 },
+			{ Name = "Arco-íris", Mult = 5 },
+		},
+		FuseCount = 3,
+		Cap = 2, -- teto do buff por tipo: +200%
+		RangeCap = 6, -- teto do Alcance, em studs
+		-- Buff = fração por estátua Comum Normal (Alcance em studs). O buff final é
+		-- Base * multiplicador da raridade * multiplicador do grau.
+		Types = {
+			{ Id = "Coletor", Buff = "Collector", Base = 0.08, Icon = "🌀", Color = { 90, 200, 255 } },
+			{ Id = "Moeda", Buff = "Sell", Base = 0.08, Icon = "💰", Color = { 255, 205, 40 } },
+			{ Id = "Mochila", Buff = "Backpack", Base = 0.10, Icon = "🎒", Color = { 255, 140, 60 } },
+			{ Id = "Alcance", Buff = "Range", Base = 0.5, Icon = "🎯", Color = { 120, 220, 90 } },
+			{ Id = "Sorte", Buff = "Luck", Base = 0.10, Icon = "🍀", Color = { 80, 220, 130 } },
+			{ Id = "Velocidade", Buff = "Speed", Base = 0.05, Icon = "⚡", Color = { 255, 220, 80 } },
+			{ Id = "Tesouro", Buff = "Clear", Base = 0.10, Icon = "💎", Color = { 140, 200, 255 } },
+			{ Id = "Pet", Buff = "Pet", Base = 0.08, Icon = "🐾", Color = { 255, 130, 190 } },
 		},
 	},
 

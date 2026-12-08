@@ -23,10 +23,8 @@ export type State = {
 	owned: { [string]: boolean }, -- visuais comprados
 	skin: string,
 	trail: string,
-	buildings: { [string]: number }, -- construções da base (não zeram no rebirth)
-	baseColor: number,
-	bank: number, -- moedas esperando na usina
-	lastSeen: number, -- os.time da última gravação
+	statues: any, -- StatueRules.Inventory (não zera no rebirth)
+	pedestals: { string }, -- chaves das estátuas nos pedestais ("" = vazio)
 	dailyDay: number,
 	streak: number,
 	missions: { any },
@@ -44,17 +42,19 @@ export type State = {
 
 export type Rare = { cell: number, kind: string }
 
-export type Clear = { bonus: number, phase: number, time: number, medal: string?, medalBonus: number, assisted: boolean }
+export type Clear = { bonus: number, phase: number, time: number, medal: string?, medalBonus: number, assisted: boolean, statue: any? }
 
 -- tempo de quem já tinha a piscina pela metade antes das medalhas: não concorre
 local UNTIMED = 1e6
 
-function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: any)
+function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: any, statueRules: any?)
 	local R = {}
 	local Pets = petRules.new(config)
 	local Meta = metaRules.new(config)
+	local Statues = if statueRules then statueRules.new(config) else nil
 	R.Pets = Pets
 	R.Meta = Meta
+	R.Statues = Statues
 
 	function R.phaseItems(phase: number): number
 		local sizes = config.Pool.Sizes
@@ -103,20 +103,76 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 	end
 
 	function R.petBonus(state: State): any
-		return Pets.bonus(state.pets, state.equipped)
+		local bonus = Pets.bonus(state.pets, state.equipped)
+		local pet = R.statueBuffs(state).Pet
+		if pet > 0 then
+			bonus.helper *= 1 + pet
+			bonus.value *= 1 + pet
+			bonus.range *= 1 + pet
+			bonus.luck *= 1 + pet
+		end
+		return bonus
 	end
 
 	function R.petSlots(state: State): number
-		local slots = config.Pets.MaxEquipped + (if state.passes.PetSlot then config.Shop.ExtraPetSlots else 0)
-		return slots + (if Meta.level(state, "PetHouse") >= 3 then 1 else 0)
+		return config.Pets.MaxEquipped + (if state.passes.PetSlot then config.Shop.ExtraPetSlots else 0)
 	end
 
-	-- Valor final de um atributo: melhoria, rebirth, passe, impulso, base e pets.
+	-- Quantos pedestais o jogador pode usar: 6 iniciais, +1 com o passe Colecionador, máx. 8.
+	function R.statueSlots(state: State): number
+		return math.min(config.Statues.MaxSlots,
+			config.Statues.BaseSlots + (if state.passes.Collector then config.Statues.PassSlots else 0))
+	end
+
+	-- Buffs das estátuas nos pedestais (só os pedestais liberados contam).
+	function R.statueBuffs(state: State): any
+		if not Statues then
+			return { Collector = 0, Sell = 0, Backpack = 0, Range = 0, Luck = 0, Speed = 0, Clear = 0, Pet = 0 }
+		end
+		local placed: { string } = {}
+		for i = 1, R.statueSlots(state) do
+			table.insert(placed, state.pedestals[i] or "")
+		end
+		return Statues.buffs(placed)
+	end
+
+	-- Do inventário para o pedestal `slot` (só os liberados). False se não couber.
+	function R.placeStatue(state: State, key: string, slot: number): boolean
+		if not Statues or slot < 1 or slot > R.statueSlots(state) then
+			return false
+		end
+		return Statues.place(state.statues, state.pedestals, key, slot)
+	end
+
+	-- Do pedestal de volta para o inventário. False se o pedestal estava vazio.
+	function R.takeStatue(state: State, slot: number): boolean
+		if not Statues or slot < 1 or slot > R.statueSlots(state) then
+			return false
+		end
+		local key = Statues.take(state.pedestals, slot)
+		if not key then
+			return false
+		end
+		local id, rarity, grade = Statues.parse(key)
+		Statues.add(state.statues, id, rarity, grade)
+		return true
+	end
+
+	-- Funde 3 iguais numa do grau acima. Retorna a chave nova, ou nil.
+	function R.fuseStatue(state: State, key: string): string?
+		if not Statues then
+			return nil
+		end
+		local ok, result = Statues.fuse(state.statues, key)
+		return if ok then result else nil
+	end
+
+	-- Valor final de um atributo: melhoria, rebirth, passe, impulso, estátuas e pets.
 	function R.stat(state: State, id: string): number
 		local value = R.statAt(id, state.upgrades[id] or 0)
 		if id == "Collector" then
 			value *= 1 + config.Rebirth.SpeedBonus * state.rebirths
-			value *= 1 + Meta.effect(state, "Statue") / 100
+			value *= 1 + R.statueBuffs(state).Collector
 			if Meta.boostActive(state, "Turbo") then
 				value *= 2
 			end
@@ -124,6 +180,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 				value *= config.Shop.TurboMultiplier
 			end
 		elseif id == "Backpack" then
+			value *= 1 + R.statueBuffs(state).Backpack
 			if state.passes.Backpack then
 				value *= config.Shop.BackpackMultiplier
 			end
@@ -131,22 +188,23 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 				value *= 2
 			end
 		elseif id == "Range" then
-			value += R.petBonus(state).range
+			value += R.petBonus(state).range + R.statueBuffs(state).Range
+		elseif id == "Speed" then
+			value *= 1 + R.statueBuffs(state).Speed
 		end
 		return value
 	end
 
 	-- Quantas vezes mais rápido os itens raros voltam.
 	function R.luck(state: State): number
-		local luck = 1 + R.petBonus(state).luck + Meta.effect(state, "Fountain") / 100
+		local luck = 1 + R.petBonus(state).luck + R.statueBuffs(state).Luck
 		return if Meta.boostActive(state, "Luck") then luck * 3 else luck
 	end
 
 	-- Experiência dos pets e progresso de missão para `items` recolhidos.
 	local function gathered(state: State, items: number)
 		if items > 0 then
-			local training = Meta.effect(state, "PetHouse")
-			Pets.train(state.pets, state.equipped, items / state.pool.unit * (if training > 0 then training else 1))
+			Pets.train(state.pets, state.equipped, items / state.pool.unit * (1 + R.statueBuffs(state).Pet))
 			Meta.progress(state, "Collect", items)
 		end
 	end
@@ -188,10 +246,8 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			owned = {},
 			skin = "SkinClassic",
 			trail = "TrailNone",
-			buildings = {},
-			baseColor = 1,
-			bank = 0,
-			lastSeen = 0,
+			statues = if Statues then Statues.newInventory() else {},
+			pedestals = if Statues then Statues.newPedestals(config.Statues.MaxSlots) else {},
 			dailyDay = 0,
 			streak = 0,
 			missions = {},
@@ -340,7 +396,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			multiplier *= 2
 		end
 		local vip = if state.passes.Vip then config.Shop.VipSellBonus else 0
-		local bonus = 1 + R.petBonus(state).value + Meta.effect(state, "Garden") / 100 + vip
+		local bonus = 1 + R.petBonus(state).value + R.statueBuffs(state).Sell + vip
 		local gained = math.floor(state.carriedValue * bonus * multiplier)
 		state.coins += gained
 		state.carried = 0
@@ -358,12 +414,14 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return nil
 	end
 
-	-- Se a piscina acabou, paga os bônus e passa de fase. Retorna o resumo, ou nil se não limpou.
-	function R.tryAdvance(state: State): Clear?
+	-- Se a piscina acabou, paga os bônus, sorteia uma estátua e passa de fase.
+	-- `random` em [0, 1) vem do servidor; sem ele, math.random. Retorna o resumo, ou nil.
+	function R.tryAdvance(state: State, random: (() -> number)?): Clear?
 		if state.pool.remaining > 0 then
 			return nil
 		end
-		local bonus = math.floor(state.pool.total * R.itemValue(state.phase, state.rebirths) * config.Economy.ClearBonusFraction)
+		local bonus = math.floor(state.pool.total * R.itemValue(state.phase, state.rebirths)
+			* config.Economy.ClearBonusFraction * (1 + R.statueBuffs(state).Clear))
 		local time = state.phaseTime
 		local medal = R.medal(time)
 		local medalBonus = if medal then math.floor(bonus * medal.Bonus) else 0
@@ -375,7 +433,15 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			medal = if medal then medal.Name else nil,
 			medalBonus = medalBonus,
 			assisted = assisted,
+			statue = nil,
 		}
+		if Statues then
+			local drop = Statues.rollDrop(state.phase, state.passes.Collector == true, random)
+			if drop then
+				Statues.add(state.statues, drop.id, drop.rarity, drop.grade)
+				result.statue = drop
+			end
+		end
 		if state.phase == 1 and not assisted and time > 0 and time < UNTIMED and (state.bestTime == 0 or time < state.bestTime) then
 			state.bestTime = time
 		end
@@ -455,7 +521,6 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		state.rebirths += 1
 		state.phase = 1
 		state.coins = 0
-		state.bank = 0
 		state.carried = 0
 		state.carriedValue = 0
 		state.upgrades = {}
@@ -468,7 +533,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 
 	function R.serialize(state: State): any
 		return {
-			version = 1,
+			version = 2, -- v2: sem base; estátuas e pedestais no lugar
 			paid = state.paid,
 			receipts = table.clone(state.receipts),
 			coins = state.coins,
@@ -491,10 +556,8 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			owned = table.clone(state.owned),
 			skin = state.skin,
 			trail = state.trail,
-			buildings = table.clone(state.buildings),
-			baseColor = state.baseColor,
-			bank = state.bank,
-			lastSeen = state.lastSeen,
+			statues = table.clone(state.statues),
+			pedestals = table.clone(state.pedestals),
 			dailyDay = state.dailyDay,
 			streak = state.streak,
 			missions = state.missions,
@@ -510,15 +573,13 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return v
 	end
 
-	-- Pets, loja, base, diário e missões salvos, descartando o que não existe.
+	-- Pets, loja, estátuas, diário e missões salvos, descartando o que não existe.
+	-- Saves da v1 (com `buildings`, `baseColor`, `bank`, `lastSeen`) são lidos sem quebrar:
+	-- os campos da base são só ignorados.
 	function R.restoreMeta(state: State, data: any)
-		if type(data.buildings) == "table" then
-			for _, def in config.Base.Buildings do
-				local level = math.floor(num(data.buildings[def.Id], 0, 0))
-				if level > 0 then
-					state.buildings[def.Id] = math.min(level, #def.Values)
-				end
-			end
+		if Statues then
+			state.statues = Statues.restore(data.statues)
+			state.pedestals = Statues.restorePedestals(data.pedestals, config.Statues.MaxSlots)
 		end
 		state.pets = Pets.restore(data.pets)
 		if type(data.equipped) == "table" then
@@ -563,9 +624,6 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 				state.trail = item.Id
 			end
 		end
-		state.baseColor = math.floor(math.min(#config.Base.Colors, num(data.baseColor, 1, 1)))
-		state.bank = num(data.bank, 0, 0)
-		state.lastSeen = math.floor(num(data.lastSeen, 0, 0))
 		state.dailyDay = math.floor(num(data.dailyDay, 0, 0))
 		state.streak = math.floor(num(data.streak, 0, 0))
 		if type(data.missions) == "table" then

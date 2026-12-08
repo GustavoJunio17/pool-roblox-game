@@ -73,7 +73,6 @@ local function saveProfile(player: Player, release: boolean): boolean
 	if not state or not manager then
 		return false
 	end
-	state.lastSeen = os.time() -- base do ganho enquanto está fora
 	local status = manager:save(keyOf(player), Rules.serialize(state), release)
 	if status == "lost" then
 		persistent[player] = nil
