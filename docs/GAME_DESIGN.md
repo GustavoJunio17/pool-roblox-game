@@ -118,6 +118,17 @@ O toboágua tem escada, calha sólida e escorrega de verdade; pular sai no meio.
   que acompanha a taxa de coleta; limpar a piscina, ganhar estátua, fundir e ganhar medalha têm
   brilho e som próprios. Efeitos reduzidos no celular.
 
+## Som do sugador (v0.15.2)
+- O som do sugador é um aspirador de verdade: "Vacuum Cleaner 3 (SFX)", rbxassetid://9120361375
+  (ID de base de terceiros, a confirmar no Studio — ver Audio.luau).
+- Ele liga quando o jogador CHEGA PERTO das bolinhas, antes de sugar a primeira: o servidor manda
+  a proximidade (0..1) pelo atributo "VacuumNear", calculada da distância até a bolinha mais
+  próxima dentro do alcance + 6 studs. Só perto, sem sugar, o aspirador fica baixo (até 40% do
+  volume, pitch perto de 0.9, marcha lenta); sugando, sobe com a taxa (pitch 0.9..1.15). O volume
+  entra e sai com fade suave (~0.3s para subir, ~0.5s para descer), e para ao sair da piscina.
+- Se o aspirador não carregar em ~5s, o jogo volta sozinho para o pop antigo em loop, para nunca
+  ficar sem som de sucção. Com efeitos no mudo (sfx 0), nada toca.
+
 ## Jardim das Estátuas (v0.15.0, substitui a Base)
 A Base foi removida. Atrás de cada piscina fica o Jardim das Estátuas, com pedestais (6 iniciais; +1 com
 o passe Colecionador; máx. 8). Só a estátua colocada no pedestal dá buff. Ao limpar a piscina há ~55% de

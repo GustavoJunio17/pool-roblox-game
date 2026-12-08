@@ -143,3 +143,10 @@ Os checklists de Base das versões antigas (v0.10.0 a v0.12.0) não valem mais: 
 - [ ] Palmeira do vizinho x guarda-sol próprio: tronco a ~5 studs do mastro — conferir se roça ou atravessa
 - [ ] Boia x palmeira vizinha: folga de ~0,4 studs em z — conferir se encosta
 - [ ] Save antigo com Anel (se houver): entra sem erro e a piscina vira Quadrada
+
+## v0.15.2 (testes puros: 102, 0 falhas; o resto só dá para validar no Studio)
+- [ ] Confirmar que o ID 9120361375 toca no Studio: andar até perto da piscina e ouvir o aspirador; se não tocar, anotar o ID substituto que o Gustavo escolher e trocar em Config/Audio.luau
+- [ ] Som liga ao se aproximar da piscina SEM sugar ainda (volume baixo, marcha lenta) e sobe ao começar a sugar
+- [ ] Som para ao sair da piscina (fade, sem corte seco) e volta ao se aproximar de novo
+- [ ] Som mudo com sfx 0 (janela de Som) e volta ao religar
+- [ ] Se o aspirador não carregar, o pop antigo assume em loop (não ficar sem som nem tocar dois sons juntos)

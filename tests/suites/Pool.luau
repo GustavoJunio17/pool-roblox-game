@@ -42,6 +42,34 @@ return function(test: (string, () -> ()) -> ())
 		assert(taken == 5000 and pool.remaining == 0)
 	end)
 
+	test("nearestDistance: perto, longe, sem bolinhas e borda do raio", function()
+		local pool = PoolRules.new(8, 1, 64) -- Quadrada 8x8, 1 item por célula
+		local x, z = PoolRules.cellCenter(pool, 1) -- centro da célula 1: distância 0
+		assert(PoolRules.nearestDistance(pool, x, z, 5) == 0)
+		-- no meio de 4 células: a mais próxima está a sqrt(0.5) studs
+		local near = PoolRules.nearestDistance(pool, 0, 0, 5)
+		assert(near ~= nil and math.abs(near - math.sqrt(0.5)) < 0.001, "perto: " .. tostring(near))
+		-- fora do raio: nada dentro de 10 studs de (100, 100)
+		assert(PoolRules.nearestDistance(pool, 100, 100, 10) == nil)
+		-- piscina vazia: nunca há bolinha perto
+		local empty = PoolRules.new(8, 1, 0)
+		assert(PoolRules.nearestDistance(empty, 0, 0, 100) == nil)
+	end)
+
+	test("nearestDistance ignora célula inativa, mesmo com itens nela", function()
+		local pool = PoolRules.new(8, 1, 0, "Cruz")
+		pool.counts[1] = 100 -- canto: inativo na Cruz, dado estranho
+		pool.counts[28] = 10 -- célula ativa perto do centro
+		pool.remaining, pool.total = 110, 110
+		local cx, cz = PoolRules.cellCenter(pool, 1)
+		-- se contasse a inativa, a distância seria 0; a ativa mais próxima está a sqrt(18)
+		local near = PoolRules.nearestDistance(pool, cx, cz, 20)
+		assert(near ~= nil and math.abs(near - math.sqrt(18)) < 0.001, "inativa: " .. tostring(near))
+		-- borda do raio: 4.24... não cabe em 4, cabe em 5
+		assert(PoolRules.nearestDistance(pool, cx, cz, 4) == nil)
+		assert(PoolRules.nearestDistance(pool, cx, cz, 5) ~= nil)
+	end)
+
 	test("células da borda estão dentro da piscina", function()
 		local pool = PoolRules.new(16, 3, 256)
 		for i = 1, 256 do
