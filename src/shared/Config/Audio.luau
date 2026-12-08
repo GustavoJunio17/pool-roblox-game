@@ -2,9 +2,12 @@
 -- Sons do jogo. Usam arquivos que já vêm com o Roblox (rbxasset://sounds/...), tocados em tons
 -- diferentes. Para usar os seus, troque o Id por "rbxassetid://NUMERO".
 
-export type Cue = { Id: string, Volume: number, Notes: { number }, Gap: number } -- Notes = velocidades
+export type Cue = { Id: string, Volume: number, Notes: { number }, Gap: number, Loop: boolean? } -- Notes = velocidades; Loop = som contínuo gerenciado pelo AudioController
 
 local pop = "rbxasset://sounds/volume_slider.ogg"
+-- Som de impacto que já vem com o Roblox; usado pelo Rebirth e reaproveitado aqui como
+-- "baque" pesado até existir um ID público próprio de queda de estátua.
+local thud = "rbxasset://sounds/impact_explosion_03.mp3"
 
 local cues: { [string]: Cue } = {
 	Collect = { Id = pop, Volume = 0.25, Notes = { 1.5 }, Gap = 0 },
@@ -17,6 +20,21 @@ local cues: { [string]: Cue } = {
 	RacePrize = { Id = pop, Volume = 0.8, Notes = { 1.26, 1.5, 2, 2.5 }, Gap = 0.09 },
 	Medal = { Id = pop, Volume = 0.45, Notes = { 1.5, 2 }, Gap = 0.12 },
 	Rare = { Id = pop, Volume = 0.8, Notes = { 2, 2.5, 3 }, Gap = 0.07 },
+	-- Nomes novos referenciados por outras frentes (efeitos/integração). Regra: só IDs que já
+	-- existem no projeto; nenhum ID de asset foi inventado. Onde não há um som próprio
+	-- verificado, o campo aponta para o som existente mais próximo, com TODO.
+	-- TODO: trocar pelo ID público definitivo (loop de sucção; hoje reutiliza o pop de coleta,
+	-- tocado em loop com pitch/volume modulados pela taxa de coleta).
+	Suction = { Id = pop, Volume = 0.35, Notes = { 0.5 }, Gap = 0, Loop = true },
+	-- Mesmo arpejo do Rare: som de coleta de item raro, com nome próprio para a integração.
+	RarePickup = { Id = pop, Volume = 0.8, Notes = { 2, 2.5, 3 }, Gap = 0.07 },
+	-- Mesma fanfarra do Cleared: som de piscina limpa, com nome próprio para a integração.
+	PoolClear = { Id = pop, Volume = 0.8, Notes = { 1, 1.26, 1.5, 2, 1.5, 2 }, Gap = 0.11 },
+	-- TODO: trocar pelo ID público definitivo (baque pesado de estátua; hoje reutiliza o
+	-- impacto do Rebirth em pitch baixo, que é o som grave mais próximo do projeto).
+	StatueDrop = { Id = thud, Volume = 0.5, Notes = { 0.5 }, Gap = 0 },
+	-- Mesma sequência do Fused: som de fusão de pet, com nome próprio para a integração.
+	Fuse = { Id = pop, Volume = 0.8, Notes = { 1, 1.26, 1.6, 2, 2.5, 3 }, Gap = 0.08 },
 	Hatched = { Id = pop, Volume = 0.8, Notes = { 0.8, 1, 1.26, 2 }, Gap = 0.15 },
 	Bank = { Id = pop, Volume = 0.7, Notes = { 1.26, 1.5, 2, 2.5 }, Gap = 0.05 },
 	Built = { Id = pop, Volume = 0.8, Notes = { 0.8, 0.8, 1.26, 2 }, Gap = 0.12 },
@@ -29,7 +47,7 @@ local cues: { [string]: Cue } = {
 	Cosmetic = { Id = pop, Volume = 0.5, Notes = { 1.6 }, Gap = 0 },
 	Team = { Id = pop, Volume = 0.5, Notes = { 1.3 }, Gap = 0 },
 	NoGems = { Id = pop, Volume = 0.5, Notes = { 0.5 }, Gap = 0 },
-	Rebirth = { Id = "rbxasset://sounds/impact_explosion_03.mp3", Volume = 0.35, Notes = { 1 }, Gap = 0 },
+	Rebirth = { Id = thud, Volume = 0.35, Notes = { 1 }, Gap = 0 },
 }
 
 return {
