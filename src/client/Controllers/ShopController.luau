@@ -15,8 +15,8 @@ local UI = require(script.Parent.Parent.Lib.UI)
 local ShopController = {}
 
 local C = UI.Colors
-local PASS_ICONS: { [string]: string } = { Backpack = "🎒", Sell = "💰", PetSlot = "🐾", Turbo = "🌀", Vip = "👑" }
-local PRODUCT_ICONS: { [string]: string } = { CoinsSmall = "💰", CoinsBig = "🧰", CoinsHuge = "🏦", Party = "🎉", PetWhale = "🐳", PetDragon = "🐲" }
+local PASS_ICONS: { [string]: string } = { Backpack = "🎒", Sell = "💰", PetSlot = "🐾", Turbo = "🌀", Vip = "👑", Collector = "🗿" }
+local PRODUCT_ICONS: { [string]: string } = { CoinsSmall = "💰", CoinsBig = "🧰", CoinsHuge = "🏦", Party = "🎉", PetWhale = "🐳", PetDragon = "🐲", StatueLegendaryCollector = "🗿" }
 local BOOST_TINTS: { [string]: Color3 } = { Coins = C.gold, Turbo = C.aqua, Bag = C.orange, Luck = C.green }
 
 local function rgb(c: { number }): Color3
@@ -72,16 +72,32 @@ local function boostsPage(page: Frame)
 	end)
 end
 
--- Página de visuais de um tipo ("Skin" ou "Trail").
-local function cosmeticsPage(page: Frame, slot: string)
-	local grid = UI.scroll(page, UDim2.fromScale(1, 1), UDim2.new(), UDim2.fromOffset(172, 140))
-	local buttons: { [string]: TextButton } = {}
-	for i, item in Game.Cosmetics do
+-- Seção de visuais de um tipo ("Skin" ou "Trail") dentro da página de Visuais.
+local function cosmeticsSection(list: Instance, slot: string, title: string, buttons: { [string]: TextButton })
+	local header = UI.label(list, UDim2.new(1, 0, 0, 24), UDim2.new(), 18, C.ink, UI.Title)
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.Text = title
+	local count = 0
+	for _, item in Game.Cosmetics do
+		if item.Slot == slot then
+			count += 1
+		end
+	end
+	local rows = math.ceil(count / 3)
+	local grid = UI.group(list, UDim2.new(1, 0, 0, rows * 140 + (rows - 1) * 10), UDim2.new())
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.fromOffset(172, 140)
+	layout.CellPadding = UDim2.fromOffset(10, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	local order = 0
+	for _, item in Game.Cosmetics do
 		if item.Slot ~= slot then
 			continue
 		end
+		order += 1
 		local card = UI.frame(grid, UDim2.new(), UDim2.new(), C.card, 16)
-		card.LayoutOrder = i
+		card.LayoutOrder = order
 		local swatch = UI.frame(card, UDim2.new(1, -20, 0, 54), UDim2.fromOffset(10, 10), Color3.new(1, 1, 1), 12)
 		UI.stroke(swatch, C.ink, 2)
 		local gradient = Instance.new("UIGradient")
@@ -95,6 +111,14 @@ local function cosmeticsPage(page: Frame, slot: string)
 		button.TextSize = 16
 		buttons[item.Id] = button
 	end
+end
+
+-- Página de visuais: sugador e rastros na mesma aba.
+local function visualsPage(page: Frame)
+	local list = UI.scroll(page, UDim2.fromScale(1, 1), UDim2.new())
+	local buttons: { [string]: TextButton } = {}
+	cosmeticsSection(list, "Skin", "Sugador", buttons)
+	cosmeticsSection(list, "Trail", "Rastros", buttons)
 	Net.OnClientEvent("State", function(s: any)
 		for _, item in Game.Cosmetics do
 			local button = buttons[item.Id]
@@ -242,12 +266,11 @@ end
 function ShopController.Start()
 	local window = UI.modal("Shop", "🛒 Loja", 580, 430, C.orange)
 	UI.menuButton(3, "🛒", "Loja", C.orange, window.toggle)
-	local pages = UI.tabs(window.body, { "Impulsos", "Sugador", "Rastros", "Passes", "Robux" }, C.orange)
-	boostsPage(pages[1])
-	cosmeticsPage(pages[2], "Skin")
-	cosmeticsPage(pages[3], "Trail")
-	passesPage(pages[4])
-	productsPage(pages[5])
+	local pages = UI.tabs(window.body, { "Passes", "Produtos", "Impulsos", "Visuais" }, C.orange)
+	passesPage(pages[1])
+	productsPage(pages[2])
+	boostsPage(pages[3])
+	visualsPage(pages[4])
 end
 
 return ShopController

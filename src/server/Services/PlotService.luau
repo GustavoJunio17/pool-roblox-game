@@ -7,13 +7,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 local Layout = require(ReplicatedStorage.Shared.Logic.Layout)
+local Plots = require(ReplicatedStorage.Shared.Logic.Plots)
 local PoolRules = require(ReplicatedStorage.Shared.Logic.PoolRules)
 local Scenery = require(script.Parent.Parent.Lib.Scenery)
 
 local PlotService = {}
 
-local owners: { [number]: Player } = {}
-local plotOf: { [Player]: number } = {}
+local alloc = Plots.new(Game.Server.Plots) -- um terreno por jogador; ver Logic/Plots.luau
 local spawns: { SpawnLocation } = {}
 local signs: { TextLabel } = {}
 
@@ -170,7 +170,7 @@ local function buildPlot(folder: Folder, index: number)
 end
 
 function PlotService.IndexOf(player: Player): number?
-	return plotOf[player]
+	return Plots.indexOf(alloc, player)
 end
 
 function PlotService.SetDepth(index: number, depth: number)
@@ -213,7 +213,7 @@ end
 
 -- Leva o personagem de volta ao ponto de nascimento do próprio terreno.
 function PlotService.TeleportHome(player: Player)
-	local index = plotOf[player]
+	local index = Plots.indexOf(alloc, player)
 	local character = player.Character
 	if index and character then
 		character:PivotTo(spawns[index].CFrame + Vector3.new(0, 4, 0))
@@ -221,27 +221,28 @@ function PlotService.TeleportHome(player: Player)
 end
 
 local function assign(player: Player)
-	for index = 1, Game.Server.Plots do
-		if not owners[index] then
-			owners[index] = player
-			plotOf[player] = index
-			player.RespawnLocation = spawns[index]
-			signs[index].Text = player.DisplayName
-			-- o personagem pode ter nascido antes de definirmos o RespawnLocation
-			if player.Character then
-				player.Character:PivotTo(spawns[index].CFrame + Vector3.new(0, 4, 0))
-			end
-			return
-		end
+	-- Terreno de quem já saiu do jogo é reaproveitado: a liberação é adiada para o salvamento,
+	-- então sem isso quem saísse e entrasse rápido num servidor cheio seria expulso.
+	local index = Plots.assign(alloc, player, function(owner: Player)
+		return not owner.Parent
+	end)
+	if not index then
+		player:Kick("Servidor cheio. Entre novamente para achar outro.")
+		return
 	end
-	player:Kick("Servidor cheio. Entre novamente para achar outro.")
+	player.RespawnLocation = spawns[index]
+	signs[index].Text = player.DisplayName
+	-- o personagem pode ter nascido antes de definirmos o RespawnLocation
+	if player.Character then
+		player.Character:PivotTo(spawns[index].CFrame + Vector3.new(0, 4, 0))
+	end
 end
 
 local function release(player: Player)
-	local index = plotOf[player]
-	if index then
-		owners[index] = nil
-		plotOf[player] = nil
+	local index = Plots.indexOf(alloc, player)
+	Plots.release(alloc, player)
+	-- se o terreno já foi reaproveitado por outro jogador, a placa fica com o nome dele
+	if index and alloc.owners[index] == nil then
 		signs[index].Text = "Piscina livre"
 	end
 end
