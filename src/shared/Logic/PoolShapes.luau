@@ -9,14 +9,14 @@
 -- Coordenadas de célula em unidades de célula, centradas: x = coluna - (size + 1) / 2 (idem z).
 --
 -- Célula de borda garantida: a célula do meio da borda esquerda (linha floor(size/2)+1, coluna 1)
--- é ativa nos 7 formatos. É onde o PlotService ancora as escadas: nenhum formato a deixa
+-- é ativa nos 6 formatos. É onde o PlotService ancora as escadas: nenhum formato a deixa
 -- debaixo de uma coluna sólida. (Testes: tests/suites/Pool.luau.)
 
 local PoolShapes = {}
 
-local SHAPES = { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango", "Anel", "L" }
+local SHAPES = { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango", "L" }
 
--- Os 7 formatos, nesta ordem. Devolve uma cópia: quem recebe não altera a lista canônica.
+-- Os 6 formatos, nesta ordem. Devolve uma cópia: quem recebe não altera a lista canônica.
 function PoolShapes.list(): { string }
 	return table.clone(SHAPES)
 end
@@ -31,7 +31,7 @@ local function checkShape(shape: string): string
 	return "Quadrada"
 end
 
--- Grade size x size de células ativas do formato. `size` é o lado da grade (20/24/28).
+-- Grade size x size de células ativas do formato. `size` é o lado da grade (28/32/36).
 function PoolShapes.mask(shape: string, size: number): { { boolean } }
 	shape = checkShape(shape)
 	size = math.max(1, math.floor(size))
@@ -58,10 +58,6 @@ function PoolShapes.mask(shape: string, size: number): { { boolean } }
 			elseif shape == "Losango" then
 				-- |x| + |z| limitado: o losango inscrito na grade
 				active = math.abs(x) + math.abs(z) <= half
-			elseif shape == "Anel" then
-				-- círculo externo menos círculo interno (raio interno = metade do externo)
-				local d2 = x * x + z * z
-				active = d2 <= half * half and d2 > (half / 2) * (half / 2)
 			else -- "L"
 				-- dois braços: coluna(s) da esquerda em todas as linhas + linhas de baixo em todas as colunas
 				local arm = math.max(3, math.floor(size * 0.25))
@@ -77,9 +73,15 @@ end
 -- Formato da fase, determinístico: seed = phase + rebirths * 1000. O hash é a multiplicação de
 -- Knuth (2654435761) seguida do resto pela quantidade de formatos; para os valores realistas do
 -- jogo (phase e rebirths na casa das centenas) o produto cabe no inteiro exato do double (2^53),
--- então servidor e cliente calculam exatamente o mesmo índice. Fases 1..7 dão, nesta ordem:
--- Anel, Cruz, Redonda, L, Losango, Retangular, Quadrada; rebirth desloca o sorteio.
+-- então servidor e cliente calculam exatamente o mesmo índice. 2654435761 ≡ 1 (mod 6), então o
+-- índice é (seed mod 6) + 1 e o sorteio repete a cada 6 fases; cada rebirth desloca o sorteio
+-- em 4 casas (1000 ≡ 4 mod 6). Fases 1 e 2 são sempre Quadrada (a primeira piscina é um quadrado
+-- aberto, sem ilha no meio). A partir da fase 3, nesta ordem: Cruz, Losango, L, Quadrada,
+-- Redonda, Retangular; fase 9 volta a Cruz.
 function PoolShapes.shapeForPhase(phase: number, rebirths: number): string
+	if phase <= 2 then
+		return "Quadrada"
+	end
 	local seed = phase + rebirths * 1000
 	local index = (seed * 2654435761 % #SHAPES) + 1
 	return SHAPES[index]
@@ -88,11 +90,11 @@ end
 -- Lado da grade por fase: piscinas maiores nas fases mais altas.
 function PoolShapes.gridSizeForPhase(phase: number): number
 	if phase <= 3 then
-		return 20
+		return 28
 	elseif phase <= 6 then
-		return 24
+		return 32
 	end
-	return 28
+	return 36
 end
 
 -- Quantas células da máscara guardam itens.

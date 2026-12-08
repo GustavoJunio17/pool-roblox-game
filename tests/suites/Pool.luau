@@ -108,23 +108,23 @@ return function(test: (string, () -> ()) -> ())
 		end
 	end)
 
-	test("os formatos são 7, nesta ordem", function()
+	test("os formatos são 6, nesta ordem", function()
 		local list = PoolShapes.list()
-		assert(#list == 7)
+		assert(#list == 6)
 		assert(list[1] == "Quadrada" and list[2] == "Redonda" and list[3] == "Retangular" and list[4] == "Cruz"
-			and list[5] == "Losango" and list[6] == "Anel" and list[7] == "L")
+			and list[5] == "Losango" and list[6] == "L")
 	end)
 
 	test("cada formato tem a quantidade esperada de células ativas", function()
-		local expected = { Quadrada = 400, Redonda = 316, Retangular = 240, Cruz = 204, Losango = 220, Anel = 236, L = 175 }
+		local expected = { Quadrada = 784, Redonda = 616, Retangular = 448, Cruz = 384, Losango = 420, L = 343 }
 		for name, count in expected do
-			local mask = PoolShapes.mask(name, 20)
+			local mask = PoolShapes.mask(name, 28)
 			assert(PoolShapes.activeCount(mask) == count, name .. ": " .. PoolShapes.activeCount(mask))
 		end
 	end)
 
 	test("formatos simétricos giram 180 graus; o L espelha na diagonal", function()
-		for _, name in { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango", "Anel" } do
+		for _, name in { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango" } do
 			local mask = PoolShapes.mask(name, 20)
 			for r = 1, 20 do
 				for c = 1, 20 do
@@ -141,7 +141,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("o meio da borda esquerda é ativo em todos os formatos (ancora da escada)", function()
-		for _, size in { 20, 24, 28 } do
+		for _, size in { 28, 32, 36 } do
 			local mid = math.floor(size / 2) + 1
 			for _, name in PoolShapes.list() do
 				assert(PoolShapes.contains(PoolShapes.mask(name, size), 1, mid), name .. " " .. size)
@@ -155,22 +155,24 @@ return function(test: (string, () -> ()) -> ())
 				assert(PoolShapes.shapeForPhase(phase, rebirths) == PoolShapes.shapeForPhase(phase, rebirths))
 			end
 		end
+		assert(PoolShapes.shapeForPhase(1, 0) == "Quadrada" and PoolShapes.shapeForPhase(2, 3) == "Quadrada",
+			"fases 1 e 2 são sempre Quadrada")
 		local seen: { [string]: boolean } = {}
-		for phase = 1, 7 do
+		for phase = 3, 8 do
 			seen[PoolShapes.shapeForPhase(phase, 0)] = true
 		end
 		local count = 0
 		for _ in seen do
 			count += 1
 		end
-		assert(count == 7, "fases 1-7 deviam cobrir os 7 formatos")
-		assert(PoolShapes.shapeForPhase(1, 1) ~= PoolShapes.shapeForPhase(1, 0), "rebirth muda o formato")
+		assert(count == 6, "fases 3-8 deviam cobrir os 6 formatos")
+		assert(PoolShapes.shapeForPhase(3, 1) ~= PoolShapes.shapeForPhase(3, 0), "rebirth muda o formato")
 	end)
 
 	test("o tamanho da grade e a profundidade visual seguem os tiers", function()
-		assert(PoolShapes.gridSizeForPhase(1) == 20 and PoolShapes.gridSizeForPhase(3) == 20)
-		assert(PoolShapes.gridSizeForPhase(4) == 24 and PoolShapes.gridSizeForPhase(6) == 24)
-		assert(PoolShapes.gridSizeForPhase(7) == 28 and PoolShapes.gridSizeForPhase(99) == 28)
+		assert(PoolShapes.gridSizeForPhase(1) == 28 and PoolShapes.gridSizeForPhase(3) == 28)
+		assert(PoolShapes.gridSizeForPhase(4) == 32 and PoolShapes.gridSizeForPhase(6) == 32)
+		assert(PoolShapes.gridSizeForPhase(7) == 36 and PoolShapes.gridSizeForPhase(99) == 36)
 		assert(PoolShapes.depthForPhase(1) == 30 and PoolShapes.depthForPhase(3) == 30)
 		assert(PoolShapes.depthForPhase(4) == 55 and PoolShapes.depthForPhase(6) == 55)
 		assert(PoolShapes.depthForPhase(7) == 80 and PoolShapes.depthForPhase(99) == 80)
@@ -197,8 +199,8 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("fora da máscara não contém, não coleta e não escorre", function()
-		local pool = PoolRules.new(20, 1.6, 10000, "Anel")
-		local cornerX, cornerZ = PoolRules.cellCenter(pool, 1) -- canto: inativo no Anel
+		local pool = PoolRules.new(20, 1.6, 10000, "Cruz")
+		local cornerX, cornerZ = PoolRules.cellCenter(pool, 1) -- canto: inativo na Cruz
 		assert(not PoolRules.contains(pool, cornerX, cornerZ))
 		assert(PoolRules.collect(pool, cornerX, cornerZ, 0, 100, false) == 0)
 		-- dado estranho numa célula inativa: nem coleta com ímã nem escorre para as ativas
@@ -224,10 +226,10 @@ return function(test: (string, () -> ()) -> ())
 
 	test("restaurar redistribui itens de células hoje inativas sem mudar o restante", function()
 		local square = PoolRules.new(20, 1.6, 1000, "Quadrada")
-		local ring = PoolRules.restore(20, 1.6, 1000, square.counts, "Anel")
-		assert(ring.remaining == 1000 and sum(ring.counts) == 1000)
-		for i, count in ring.counts do
-			if not PoolRules.isActive(ring, i) then
+		local diamond = PoolRules.restore(20, 1.6, 1000, square.counts, "Losango")
+		assert(diamond.remaining == 1000 and sum(diamond.counts) == 1000)
+		for i, count in diamond.counts do
+			if not PoolRules.isActive(diamond, i) then
 				assert(count == 0, "inativa com itens depois de restaurar")
 			end
 		end

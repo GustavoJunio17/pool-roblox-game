@@ -70,9 +70,9 @@ local themes: { Theme } = {
 
 local upgrades: { Upgrade } = {
 	{ Id = "Collector", Name = "Coletor", Description = "por vez",
-		Base = 1, Growth = 1.07, Step = 1, Mode = "mixed", Cost = 40, CostGrowth = 1.42, MaxLevel = 49 },
+		Base = 6, Growth = 1.07, Step = 1, Mode = "mixed", Cost = 40, CostGrowth = 1.42, MaxLevel = 49 },
 	{ Id = "Backpack", Name = "Mochila", Description = "capacidade",
-		Base = 25, Growth = 1.35, Step = 0, Mode = "mult", Cost = 30, CostGrowth = 1.4, MaxLevel = 45 },
+		Base = 150, Growth = 1.35, Step = 0, Mode = "mult", Cost = 30, CostGrowth = 1.4, MaxLevel = 45 },
 	{ Id = "Range", Name = "Alcance", Description = "raio de coleta",
 		Base = 3, Growth = 1, Step = 0.3, Mode = "add", Cost = 150, CostGrowth = 1.8, MaxLevel = 20 },
 	{ Id = "Speed", Name = "Tênis", Description = "velocidade",
@@ -104,18 +104,21 @@ local cosmetics: { Cosmetic } = {
 }
 
 return {
-	Meta = { Name = "Pool", Version = "0.15.0" },
+	Meta = { Name = "Pool", Version = "0.15.1" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
 		-- Cells é a largura MÁXIMA da grade (fases 7+); o tamanho real de cada fase vem de
-		-- PoolShapes.gridSizeForPhase (20 nas fases 1-3, 24 nas 4-6, 28 nas 7+). O terreno, o buraco
+		-- PoolShapes.gridSizeForPhase (28 nas fases 1-3, 32 nas 4-6, 36 nas 7+). O terreno, o buraco
 		-- no chão, a venda e a base usam este máximo para não se moverem quando a fase muda.
-		Cells = 28,
-		CellSize = 1.6, -- studs (piscina de até 44.8 x 44.8 nas fases 7+)
+		Cells = 36,
+		CellSize = 1.6, -- studs (piscina de até 57.6 x 57.6 nas fases 7+)
 		LayerHeight = 1.35, -- altura de cada camada de bolinhas
 		-- itens por fase: as primeiras da lista; depois segue 1-2-5 (2M, 5M, 10M, 20M...)
-		Sizes = { 1000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000 },
+		-- Calibrado na v0.15.0 para manter o ritmo da simulação (fase 1 ~2,4 min, 1º rebirth ~10,7 min):
+		-- o poço é fundo (8000 itens numa grade 28 = ~11 camadas), então o Coletor base é 6x maior
+		-- (1 -> 6) e a Mochila base 6x maior (25 -> 150) que na v0.14.0 para compensar o volume.
+		Sizes = { 8000, 20000, 30000, 50000, 120000, 250000, 500000, 1000000, 2000000 },
 		-- sem MaxBalls: o limite de bolinhas desenhadas não existe mais na lógica. O cliente desenha
 		-- só as camadas do topo de cada coluna (DRAWN_LAYERS em PoolController) e quantiza cada
 		-- bolinha desenhada para caber no teto de profundidade do tier — só visual, nunca economia.
@@ -327,8 +330,8 @@ return {
 	},
 
 	World = {
-		PlotSpacingX = 72,
-		RowDistance = 52, -- distância do centro de cada piscina ao corredor central
+		PlotSpacingX = 80, -- terreno maior: com 72 o deck vizinho ficava a 2,4 studs; com 80 fica 10,4
+		RowDistance = 56, -- distância do centro de cada piscina ao corredor central
 		SellPadSize = 10,
 		SellPadGap = 8, -- da borda da piscina ao centro da área de venda
 		-- toboágua: centro da torre, raio da espiral, altura de saída e de chegada, giro total (radianos)
