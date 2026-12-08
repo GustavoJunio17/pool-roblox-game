@@ -25,7 +25,6 @@ local PLAY = { x = 226, z = 148 } -- até onde vai a cerca
 -- de grama entre a borda atual e o buraco do gramado (ver buildPit)
 local MAX_CELLS = Game.Pool.Cells
 local MAX_HALF = MAX_CELLS * Game.Pool.CellSize / 2
-local MAX_DEPTH = PoolShapes.depthForPhase(7) -- teto de profundidade do poço (80 studs)
 
 local function part(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3): Part
 	local p = Instance.new("Part")

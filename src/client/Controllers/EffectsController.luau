@@ -28,9 +28,6 @@ local RARITY_COLORS: { [string]: Color3 } = {
 	["Épico"] = Color3.fromRGB(180, 90, 255), -- roxo
 	["Lendário"] = Color3.fromRGB(255, 205, 40), -- dourado
 }
--- A estátua tem 3 níveis; o nível vira a raridade do brilho (o Lendário fica reservado).
-local STATUE_RARITY_BY_LEVEL = { "Comum", "Raro", "Épico" }
-
 local function root(): BasePart?
 	local character = Players.LocalPlayer.Character
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -179,16 +176,12 @@ function EffectsController.Start()
 		elseif kind == "Hatched" then
 			floating(string.format("%s (%s)!", amount.id, amount.rarity), Color3.fromRGB(255, 150, 220))
 			burst(Color3.fromRGB(255, 150, 220), 80, 30)
-		elseif kind == "Bank" then
-			floating("+$ " .. Format.compact(amount), gold)
-			burst(gold, 50, 22)
-		elseif kind == "Built" then
-			if amount.name == "Estátua do Sugador" then
-				EffectsController.burstStatue(STATUE_RARITY_BY_LEVEL[amount.level] or "Comum")
-			else
-				floating("CONSTRUÍDO!", Color3.fromRGB(90, 200, 255))
-				burst(Color3.fromRGB(90, 200, 255), 60, 28)
-			end
+		elseif kind == "StatueDrop" then
+			-- o servidor manda { id, rarity, grade } ao limpar a piscina com drop
+			local rarity = if type(amount) == "table" and type(amount.rarity) == "string" then amount.rarity else "Comum"
+			EffectsController.burstStatue(rarity)
+		elseif kind == "StatueFused" then
+			EffectsController.burstFuse()
 		elseif kind == "Fused" then
 			EffectsController.burstFuse()
 		elseif kind == "Medal" then

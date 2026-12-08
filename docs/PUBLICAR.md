@@ -16,7 +16,7 @@ Sugestão de nome: **Pool 🎈 [PETS]**
 Sugestão de descrição:
 
 > Pule na piscina de bolinhas, sugue tudo, venda e fique rico! Melhore o seu sugador, limpe piscinas de
-> doces, frutas, gelo, ouro, cristais e planetas, choque ovos, colecione pets e monte a sua base.
+> doces, frutas, gelo, ouro, cristais e planetas, choque ovos, colecione pets e estátuas no seu jardim.
 
 ## 3. Passes (compra única)
 Dashboard > o jogo > **Monetization > Passes > Create a Pass**. Depois de criar, ligue **Item for Sale**,
@@ -29,6 +29,7 @@ coloque o preço e copie o **ID**.
 | Pet extra | 129 | `pet-extra.png` | Mais 1 pet equipado |
 | Turbo para sempre | 199 | `turbo-para-sempre.png` | Suga o dobro por vez |
 | VIP | 249 | `vip.png` | Vendas +25%, sugador e rastro Diamante |
+| Colecionador | 179 | `vip.png` (placeholder — refazer a arte com o tema de estátua) | Mais 1 pedestal de estátua e +10% de chance de estátua ao limpar a piscina |
 
 ## 4. Produtos (pode comprar várias vezes)
 Dashboard > o jogo > **Monetization > Developer Products > Create a Developer Product**.
@@ -41,6 +42,7 @@ Dashboard > o jogo > **Monetization > Developer Products > Create a Developer Pr
 | Festa de impulsos | 49 | `festa-de-impulsos.png` | Moedas x2, Turbo e Mochila por 30 minutos |
 | Baleia | 199 | `pet-baleia.png` | Pet Épico garantido |
 | Dragão | 399 | `pet-dragao.png` | Pet Lendário garantido |
+| Estátua Lendária do Coletor | 299 | `vip.png` (placeholder — refazer a arte com o tema de estátua) | Estátua Lendária do Coletor garantida (não é sorteio) |
 
 ## 5. Colocar os IDs no jogo
 Os IDs vão em `src/shared/Config/Game.luau` (`GamePassId` nos passes, `ProductId` nos produtos). Com 0 o

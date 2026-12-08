@@ -356,8 +356,8 @@ local function step(player: Player, state: GameRules.State, dt: number)
 		sendPool(player, state)
 		Net.FireClient("Notice", player, "Cleared", clear.bonus + clear.medalBonus)
 		if clear.statue then
-			-- TODO(FX): burstStatue — Frente C: efeito de drop de estátua (Notice "StatueDrop",
-			-- com { id, rarity, grade }). O Hud já mostra o aviso; falta o som e o brilho.
+			-- o Hud mostra o aviso, o AudioController toca "StatueDrop" e o
+			-- EffectsController faz o burst com a cor da raridade
 			Net.FireClient("Notice", player, "StatueDrop", clear.statue)
 		end
 		CompetitionService.ReportClear(player, clear)

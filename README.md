@@ -3,8 +3,7 @@
 Tycoon competitivo para Roblox: cada jogador tem um poço que começa com 1.000 bolinhas e cresce a cada fase (5 mil, 10 mil, 20 mil, 50 mil... 1 milhão). Colete, encha a
 mochila, venda, melhore, limpe a piscina para passar de fase e faça rebirth. Até 8 piscinas por servidor.
 
-**Status**: v0.13.0 (itens com Robux e artes de publicação em `arte/`; dinheiro infinito desligado; falta publicar e colar os IDs, veja `docs/PUBLICAR.md`). Testado no Roblox Studio com 1 jogador (2026-12-06). Ainda sem teste com 2+ jogadores,
-no celular ou com salvamento real.
+**Status**: v0.15.0 (jogo publicado; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). A Base foi trocada pelo Jardim das Estátuas, as piscinas têm 7 formatos com contagem real de bolinhas, e o sugador ganhou efeitos e som de sucção. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 100 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
 
 ## Abrir no Studio
 1. Abra `dist/Pool.rbxl` (duplo clique).
@@ -25,11 +24,11 @@ C:\Tools\rojo\rojo.exe serve                             # sincronizar com o Stu
 Documentação em `docs/`. Números do jogo em `src/shared/Config/Game.luau`.
 
 ## Ligar os passes
-1. Publique o jogo no Roblox.
-2. No Creator Dashboard, abra o jogo > Monetization > Passes e crie os três: Mochilona, Venda em dobro e
-   Pet extra. Coloque cada um à venda com o preço que quiser.
-3. Cole o número (ID) de cada passe em `GamePassId`, no bloco `Shop` de `src/shared/Config/Game.luau`.
-4. Rode `check.ps1` e publique de novo.
+1. No Creator Dashboard, abra o jogo > Monetization > Passes e crie os seis: Mochilona, Venda em dobro,
+   Pet extra, Turbo para sempre, VIP e Colecionador. Coloque cada um à venda com o preço que quiser
+   (sugestões em `docs/PUBLICAR.md`).
+2. Cole o número (ID) de cada passe em `GamePassId`, no bloco `Shop` de `src/shared/Config/Game.luau`.
+3. Rode `check.ps1` e publique de novo.
 
 Se o duplo clique no `.rbxl` não abrir, use no Studio **File > Open from File**.
 

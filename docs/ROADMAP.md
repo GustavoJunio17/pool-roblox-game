@@ -10,3 +10,4 @@
 | 6 | Pets/ajudantes e itens raros na piscina | feito; visual dos raros aprovado; falta conferir ovos e pets na tela |
 | 7 | Monetização: 3 passes | feito no código; falta criar os passes, ver a loja na tela e testar a compra |
 | 8 | Balanceamento, desempenho no celular e publicação | preços ajustados por simulação e menu adaptado ao celular; falta testar no celular, com 2+ jogadores e publicar |
+| 9 | v0.15.0: estátuas no lugar da base, formatos de piscina, contagem real, sugador/efeitos/sons e loja com Colecionador | feito no código (100 testes puros, 0 falhas); falta validar no Studio: jardim, formatos e escadas, efeitos e sons, compra real |

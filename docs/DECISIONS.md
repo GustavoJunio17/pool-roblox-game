@@ -56,3 +56,18 @@
   bolinhas desenhadas; nas maiores cada uma vale várias.
 - **D-041** Coletor cresce em ritmo composto (até milhares por vez), mochila até milhões, valor do item só +5%
   por fase e construções mais caras. Na simulação: 1ª piscina ~2 min, 8ª ~10 min, base completa ~1h20.
+
+- **D-042** (pedido do dono) A Base foi removida e substituída pelo Jardim das Estátuas: sem construções,
+  sem cofre e sem ganho offline. Estátuas dão buff só no pedestal, não zeram no rebirth, e saves antigos
+  com a base são lidos sem quebrar (campos ignorados).
+- **D-043** (pedido do dono) Contagem real de bolinhas: 1 item é 1 item na mochila e na venda, sem
+  multiplicador na economia. O que é quantizado é só o desenho: nas fases grandes cada bolinha na tela
+  vale vários itens, e a profundidade visual tem teto por tier (30/55/80 studs).
+- **D-044** (pedido do dono) Piscinas com 7 formatos sorteados de forma determinística (fase + rebirths),
+  grade 20/24/28 por tier. A fase 1 é um Anel pelo hash — o centro é uma ilha de grama e o jogador coleta
+  a partir da borda; se isso frustrar no teste, forçar a fase 1 como Quadrada é uma decisão de produto.
+- **D-045** 8 terrenos por servidor com alocador puro (`Logic/Plots`): primeiro livre, idempotente, e a
+  liberação adiada na saída não rouba o terreno de quem entrou depois.
+- **D-046** Loja com passe Colecionador (179 Robux: +1 pedestal, +10% de drop de estátua) e produto
+  Estátua Lendária do Coletor (299 Robux: 1 estátua garantida, não é sorteio). Sons novos reutilizam IDs
+  de áudio já usados no projeto; Suction e StatueDrop têm TODO para trocar pelo ID público definitivo.

@@ -16,9 +16,13 @@ Cada jogador tem a sua piscina, lado a lado (decisão do dono do projeto). Dispu
 
 ## Fases e conteúdo
 Itens por fase: 1 mil, 5 mil, 10 mil, 20 mil, 50 mil, 100 mil, 200 mil, 500 mil, 1 milhão e segue 1-2-5; cada
-item vale +5% por fase. Até 20 mil, cada bolinha na tela é 1 item; acima disso cada bolinha vale várias.
-A contagem mostrada é sempre a real. A piscina é um poço quadrado, o nível desce conforme se retira e há
-escadas nos cantos. Temas em ciclo: bolinhas, doces, frutas, gelo, ouro, cristais, planetas.
+item vale +5% por fase. A contagem é sempre real: 1 item coletado é 1 item na mochila e na venda, sem
+multiplicador escondido. Cada fase sorteia um formato (Quadrada, Redonda, Retangular, Cruz, Losango, Anel
+ou L), de forma determinística pela fase e pelos rebirths, e a grade cresce com o tier (20 nas fases 1-3,
+24 nas 4-6, 28 nas 7+). O poço é fundo e o nível desce conforme se retira; há escadas nos meios das bordas
+ativas e o botão Subir no fundo. Na tela, desenhar 1 milhão de bolinhas é impossível, então o cliente só
+desenha as camadas do topo e o nível visual desce proporcionalmente ao que falta — o HUD e a economia usam
+a contagem real. Temas em ciclo: bolinhas, doces, frutas, gelo, ouro, cristais, planetas.
 
 ## Itens raros e pets
 Raros brilham acima da piscina (5 numa piscina nova, depois 1 a cada 45 s): Gema (1), Diamante (5) e Baú
@@ -100,10 +104,24 @@ O toboágua tem escada, calha sólida e escorrega de verdade; pular sai no meio.
 - Visuais do sugador e rastros, com moedas ou gemas.
 - Passes (Robux) continuam "Em breve" até terem ID. Nada pago é sorteado.
 
-## Base (v0.10.0)
-Terreno atrás de cada piscina, com 6 construções de 3 níveis que não somem no rebirth: Usina (moedas
-sozinha, recolhidas na placa do cofre), Casa (usina rende offline), Jardim (venda), Fonte da Sorte (raros),
-Cantinho Pet (treino), Estátua (coleta). Cor do piso à escolha.
+## Loja (v0.15.0)
+- Abas Passes / Produtos / Impulsos / Visuais.
+- Passe novo: Colecionador (179 Robux): +1 pedestal de estátua e +10% de chance de drop de estátua.
+- Produto novo: Estátua Lendária do Coletor (299 Robux): 1 estátua Lendária do Coletor garantida, não é sorteio.
+- O sugador ganhou pulso, redemoinho mais forte e fluxo animado na mangueira, com som de sucção em loop
+  que acompanha a taxa de coleta; limpar a piscina, ganhar estátua, fundir e ganhar medalha têm
+  brilho e som próprios. Efeitos reduzidos no celular.
+
+## Jardim das Estátuas (v0.15.0, substitui a Base)
+A Base foi removida. Atrás de cada piscina fica o Jardim das Estátuas, com pedestais (6 iniciais; +1 com
+o passe Colecionador; máx. 8). Só a estátua colocada no pedestal dá buff. Ao limpar a piscina há ~55% de
+chance de ganhar 1 estátua — nem toda piscina dá estátua. Há 8 tipos, cada um com 1 buff: Coletor (+%
+coleta), Moeda (+% venda), Mochila (+% capacidade), Alcance (+studs), Sorte (+% velocidade de raros),
+Velocidade (+% movimento), Tesouro (+% bônus ao limpar) e Pet (+% força/XP dos pets). Raridades: Comum
+(x1), Raro (x1,8), Épico (x3) e Lendário (x5), com chances que melhoram levemente com a fase. Fusão: 3
+iguais (mesmo tipo, raridade e grau) viram 1 do grau acima — Normal → Dourada (x2,2) → Arco-íris (x5).
+Buffs somam por tipo, com teto de +200% (Alcance: +6 studs). Estátuas não zeram no rebirth, como
+pets e gemas.
 
 ## Voltar todo dia (v0.10.0)
 Prêmio diário de 7 dias seguidos (5 a 40 gemas) e 3 missões sempre ativas que pagam gemas.

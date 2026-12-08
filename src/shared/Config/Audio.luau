@@ -36,8 +36,6 @@ local cues: { [string]: Cue } = {
 	-- Mesma sequência do Fused: som de fusão de pet, com nome próprio para a integração.
 	Fuse = { Id = pop, Volume = 0.8, Notes = { 1, 1.26, 1.6, 2, 2.5, 3 }, Gap = 0.08 },
 	Hatched = { Id = pop, Volume = 0.8, Notes = { 0.8, 1, 1.26, 2 }, Gap = 0.15 },
-	Bank = { Id = pop, Volume = 0.7, Notes = { 1.26, 1.5, 2, 2.5 }, Gap = 0.05 },
-	Built = { Id = pop, Volume = 0.8, Notes = { 0.8, 0.8, 1.26, 2 }, Gap = 0.12 },
 	Fused = { Id = pop, Volume = 0.8, Notes = { 1, 1.26, 1.6, 2, 2.5, 3 }, Gap = 0.08 },
 	Daily = { Id = pop, Volume = 0.8, Notes = { 1.5, 2, 2.5 }, Gap = 0.1 },
 	Mission = { Id = pop, Volume = 0.8, Notes = { 1.5, 2, 2.5 }, Gap = 0.1 },

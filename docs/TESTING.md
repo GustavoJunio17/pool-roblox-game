@@ -116,3 +116,18 @@ A sessão da v0.10.0 no Studio não registrou erro de script (logs do Studio).
 - 1ª piscina é rasa (1.000 bolinhas) e as seguintes afundam; contagem na tela bate com 1k, 5k, 10k...
 - Fase 5 em diante: bolinhas somem mais devagar que o número desce (cada uma vale várias).
 - Medalhas da 1ª piscina: ouro até 2 min, prata 3, bronze 5.
+
+## v0.15.0 (testes puros: 100, 0 falhas; o resto só dá para validar no Studio)
+Os checklists de Base das versões antigas (v0.10.0 a v0.12.0) não valem mais: a Base foi removida.
+- [ ] Jardim das Estátuas: pedestais e portal no lugar certo, sem prender o jogador; nome no letreiro legível
+- [ ] Janela de estátuas: inventário, pedestais e fundir; drop ao limpar mostra o cartão e o brilho da raridade
+- [ ] Estátua no pedestal muda o buff na tela (coleta, venda, mochila); tirar do pedestal tira o buff
+- [ ] Formatos: andar, descer e subir (escada do meio da borda e botão Subir) em Quadrada, Redonda, Retangular, Cruz, Losango, Anel e L; nenhuma parede atravessa célula ativa
+- [ ] Fase 1 (Anel): o jogador entende que precisa ir até a borda; se frustrar, forçar Quadrada na fase 1
+- [ ] Contagem real: mochila e venda batem com os itens coletados; nas fases grandes a bolinha some mais devagar que o número desce, sem erro na conta
+- [ ] Sugador: bocal pulsa, redemoinho e fluxo na mangueira acompanham a coleta; som de sucção sobe e desce com a taxa e some ao parar
+- [ ] Bursts e sons de limpar, estátua, fusão e medalha; nada disso estoura o volume
+- [ ] Celular: efeitos reduzidos, FPS aceitável com 8 jogadores sugando juntos
+- [ ] 8 jogadores: cada um no seu terreno; sair e entrar rápido não expulsa nem rouba terreno
+- [ ] Loja com as 4 abas; com os IDs: passe Colecionador dá o 7º pedestal e o produto entrega a Estátua Lendária do Coletor uma vez só
+- [ ] Publicado: sair e entrar mantém estátuas, pedestais e formato da fase

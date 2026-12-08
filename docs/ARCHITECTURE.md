@@ -3,13 +3,17 @@
 Servidor autoritativo: o cliente só envia intenções (`BuyUpgrade`, `Rebirth`, `GoHome`, `SkipTutorial`, `RequestState`).
 
 ## Bolinhas e poço
-A piscina é uma grade 20x20 de **contagens** (`Logic/PoolRules`): cada coluna sabe quantas bolinhas tem. O
-servidor tira em cone (`collect`) e escorre o que ficou alto (`settle`), mandando em `PoolFlow` quem foi para onde;
-o cliente anima a própria peça rolando. O cliente cria Parts apenas para as
-bolinhas **visíveis** da própria piscina (6 camadas do topo, 4 no celular, e as laterais expostas), com um
-enchimento escuro por coluna abaixo delas, e um apoio invisível por
-coluna faz o jogador afundar junto com o nível. As piscinas dos outros são um bloco com a altura que falta.
-O `PlotService` abre o buraco no chão e move o fundo conforme a fase.
+A piscina é uma grade de **contagens** (`Logic/PoolRules`): cada coluna sabe quantas bolinhas tem, e a
+contagem é real — 1 item é 1 item, sem multiplicador na economia. O formato da grade vem de
+`Logic/PoolShapes` (Quadrada, Redonda, Retangular, Cruz, Losango, Anel ou L; determinístico por fase e
+rebirths) e só as células ativas da máscara guardam itens; a grade é 20 nas fases 1-3, 24 nas 4-6 e 28 nas
+7+. O servidor tira em cone (`collect`) e escorre o que ficou alto (`settle`), mandando em `PoolFlow` quem
+foi para onde; o cliente anima a própria peça rolando. O cliente cria Parts apenas para as bolinhas
+**visíveis** da própria piscina (6 camadas do topo, 4 no celular, e as laterais expostas), com um
+enchimento escuro por coluna abaixo delas, e um apoio invisível por coluna faz o jogador afundar junto com
+o nível. Nas fases grandes cada bolinha desenhada vale vários itens, mas só na tela (`GameRules.renderUnit`).
+As piscinas dos outros são um bloco com a altura que falta. O `PlotService` reconstrói o buraco por fase
+seguindo a máscara (células inativas viram colunas sólidas de grama) e move o fundo conforme a fase.
 
 ## Módulos
 - `shared/Config/Game` números de design
@@ -27,7 +31,9 @@ Cliente→servidor passa por limite de taxa e validação. Servidor→cliente: `
 `PoolDelta` (só células alteradas), `Pools` (resumo de todos, 1x/s), `Notice`.
 
 ## Dados
-DataStore com lock de sessão. Salva progresso e as 400 contagens da piscina. Reaproveitado do Core Heist.
+DataStore com lock de sessão. Salva progresso e as contagens da piscina (400 nas fases 1-3, 576 nas 4-6,
+784 nas 7+). Save v2: estátuas e pedestais no lugar da base; saves v1 com campos da base são lidos e os
+campos ignorados. Reaproveitado do Core Heist.
 
 ## Passes
 O cliente (`ShopController`) só abre a janela de compra. `MonetizationService` confirma a posse com
@@ -46,19 +52,30 @@ partir dos atributos `Sucking` e `VacuumLevel`; a mochila vem do servidor.
 
 
 ## v0.10.0
-- `Logic/PetRules` e `Logic/MetaRules` (impulsos, visuais, base, diário, missões): puros, injetados no
+- `Logic/PetRules` e `Logic/MetaRules` (impulsos, visuais, diário, missões): puros, injetados no
   `GameRules`. Inventário de pets por variante `"Id:grau"`.
 - O servidor manda os atributos já calculados em `State.stats`; o cliente não recalcula.
-- `BaseService` só desenha a base (e o botão de construir no mapa); as regras ficam no `GameService`.
 - Interface: `Lib/UI` (tema claro, abas, listas) e uma janela por controlador. `Lib/PetModels` serve o
   mundo e as telas (ViewportFrame).
 
 ## v0.12.0
-- `server/Lib/BaseYard` desenha o quintal (gramado, caminhos, cerca, portal, canteiro de obras e enfeites);
-  `server/Lib/BaseModels` desenha as construções. `Logic/BaseProgress` (puro) diz quantos marcos a base alcançou.
-- Prévia dos modelos sem abrir o Studio: `python tools/preview/render.py <pets|tiers|base|buildings|props> saida.png`
+- Prévia dos modelos sem abrir o Studio: `python tools/preview/render.py <pets|tiers|props> saida.png`
   (precisa de numpy e Pillow). É uma imitação: luz, materiais, textos e partículas só aparecem no Studio.
 
 ## v0.13.0
 `MonetizationService` trata `ProcessReceipt`: entrega pelo `GameService`, grava pelo `DataService.SaveNow` e
 só então confirma. A regra de entrega (`GameRules.grantProduct`) é pura e testada.
+
+## v0.15.0
+- A Base foi removida: `Logic/StatueRules` (puro, inventário por chave `"Id:Raridade:Grau"`, drop, fusão,
+  buffs com teto) substitui as regras da base; `StatueService` + `server/Lib/StatueGarden` desenham o
+  jardim e os pedestais; `StatueController` é a janela (Inventário / Pedestais / Fundir).
+- `Logic/PoolShapes` (puro) define os 7 formatos e o tamanho da grade por tier; `PlotService.SetPool`
+  reconstrói o buraco por fase.
+- `Logic/Plots` (puro) aloca os 8 terrenos: primeiro livre, idempotente, e a liberação só limpa o terreno
+  se ele ainda for do jogador que saiu.
+- `VacuumController` mede a taxa de coleta e anima pulso, redemoinho e fluxo na mangueira; o
+  `AudioController` toca o loop de sucção com pitch/volume por taxa. `EffectsController` tem
+  `burstClear`, `burstStatue`, `burstFuse`, `burstMedal` e `burstRare`, ligados aos `Notice` do servidor.
+- Loja: `ShopController` com abas Passes / Produtos / Impulsos / Visuais; `grantProduct` entrega
+  estátua garantida (`product.Statue`) e guarda em `pendingStatues` se o `StatueRules` não estiver ligado.
