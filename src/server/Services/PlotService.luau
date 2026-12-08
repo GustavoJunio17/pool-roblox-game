@@ -135,8 +135,8 @@ local function buildPit(index: number, shape: string, gridSize: number, depth: n
 	end
 
 	-- escadas nos meios das bordas que são ativas no formato. O meio da borda esquerda é ativo
-	-- nos 7 formatos (garantido por PoolShapes), então há sempre ao menos uma escada; os outros
-	-- meios entram quando o formato os tem (Quadrada/Redonda/Cruz/Losango/Anel: 4; Retangular:
+	-- nos 6 formatos (garantido por PoolShapes), então há sempre ao menos uma escada; os outros
+	-- meios entram quando o formato os tem (Quadrada/Redonda/Cruz/Losango: 4; Retangular:
 	-- esquerda+direita; L: esquerda+baixo). O botão Subir continua existindo para qualquer formato.
 	local mid = math.floor(gridSize / 2) + 1
 	for _, spot in { { row = mid, col = 1 }, { row = mid, col = gridSize }, { row = 1, col = mid }, { row = gridSize, col = mid } } do

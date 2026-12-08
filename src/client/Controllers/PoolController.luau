@@ -31,7 +31,7 @@ local PoolController = {}
 
 local SIZE = Game.Pool.CellSize
 local LAYER = Game.Pool.LayerHeight
-local DIAMETER = SIZE * 1.2
+local DIAMETER = SIZE * 1.1
 local FLYING_LIMIT = 6 -- itens sendo sugados por atualização
 -- celular (só toque) fica sem os detalhes para não pesar
 local DETAILED = not (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
@@ -46,7 +46,7 @@ local folder: Folder
 local counts: { number } = {} -- bolinhas desenhadas por coluna (itens / renderUnit, arredondado para cima)
 local items: { number } = {} -- itens reais por coluna, como o servidor manda (para o escorrimento exato)
 local renderUnit = 1 -- quantos itens cada bolinha desenhada vale (só visual; não afeta a economia)
-local cells = Game.Pool.Cells -- lado da grade da fase atual (20/24/28)
+local cells = Game.Pool.Cells -- lado da grade da fase atual (28/32/36)
 local shape = "Quadrada"
 local mask: { { boolean } } = {}
 local drawn: { { [number]: BasePart } } = {} -- drawn[coluna][nível]
@@ -84,11 +84,11 @@ end
 local function slot(cell: number, level: number, rng: Random): Vector3
 	local x, z = PoolRules.cellCenter(grid, cell)
 	-- camadas alternadas deslocadas, como tijolos: a de baixo tampa a fresta da de cima
-	local shift = if level % 2 == 0 then SIZE * 0.25 else -SIZE * 0.25
+	local shift = if level % 2 == 0 then SIZE * 0.12 else -SIZE * 0.12
 	return origin + Vector3.new(
-		x + shift + rng:NextNumber(-0.15, 0.15),
-		(level - 0.5) * LAYER + rng:NextNumber(-0.1, 0.1),
-		z + shift + rng:NextNumber(-0.15, 0.15)
+		x + shift + rng:NextNumber(-0.08, 0.08),
+		(level - 0.5) * LAYER + rng:NextNumber(-0.08, 0.08),
+		z + shift + rng:NextNumber(-0.08, 0.08)
 	)
 end
 
@@ -255,7 +255,7 @@ local function buildOwn(data: any)
 			local filler = decoration()
 			filler.Name = "Filler"
 			filler.Material = Enum.Material.SmoothPlastic
-			filler.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(Color3.new(0, 0, 0), 0.35)
+			filler.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(Color3.new(0, 0, 0), 0.2)
 			filler.Transparency = 1
 			filler.Parent = folder
 			fillers[cell] = filler
