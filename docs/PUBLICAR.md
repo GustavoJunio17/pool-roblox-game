@@ -6,6 +6,22 @@
 3. **Game Settings > Security**: ligue **Enable Studio Access to API Services**.
 4. Tamanho máximo do servidor: **8** jogadores.
 
+## 1b. Publicar pelo Linux (sem Studio)
+O Studio não tem versão para Linux. O caminho oficial é a API Open Cloud, com o script
+`publish.sh` (na raiz do repositório):
+
+```bash
+export ROBLOX_PLACE_ID='123456789'  # Creator Dashboard > Creations > Places > o lugar (ID na URL)
+export ROBLOX_API_KEY='sua-chave'   # Creator Dashboard > Credentials — nunca commite a chave
+./publish.sh                        # gera dist/Pool.rbxl com o Rojo (se instalado) e publica
+./publish.sh --saved                # só salva uma nova versão, sem publicar
+```
+
+A chave precisa ser criada na **sua conta de usuário** (chave de grupo não publica), com
+`universe > publish` para o jogo Pool (e `universe-places > write` para `--saved`), e com o
+IP da sua máquina na lista de IPs permitidos. A API não muda as configurações do jogo: API
+Services e o máximo de 8 jogadores continuam no Creator Dashboard, no navegador.
+
 ## 2. Artes (pasta `arte/`)
 No [Creator Dashboard](https://create.roblox.com/dashboard/creations), dentro do jogo:
 - Ícone: `arte/icone.png`
