@@ -1,7 +1,14 @@
 --!strict
--- Desenha a piscina bolinha por bolinha: a coluna com N bolinhas tem os níveis 1..N, e cada
--- coletada tira exatamente aquela quantidade. Para não pesar, só são criadas as Parts que dá para
--- ver (o topo e as laterais expostas pelo buraco); as enterradas aparecem quando ficam à mostra.
+-- Desenha a piscina bolinha por bolinha: a coluna com N itens tem os níveis 1..N em bolinhas
+-- desenhadas, e cada coletada tira exatamente aquela quantidade. A contagem é real (1 item = 1
+-- item), mas desenhar 1 milhão de Parts é impossível no Roblox: cada bolinha desenhada vale
+-- `renderUnit` itens (só visual; a economia nunca vê isso), e só são criadas as Parts que dá
+-- para ver (o topo e as laterais expostas pelo buraco); as enterradas aparecem quando ficam à mostra.
+-- O fundo do poço fica no máximo a PoolShapes.depthForPhase da fase, e o nível visual desce
+-- proporcionalmente a remaining/total.
+--
+-- A piscina tem um formato (PoolShapes): só as células ativas da máscara guardam itens e ganham
+-- apoios e enchimento; as inativas são chão sólido no servidor e não são desenhadas aqui.
 --
 -- Também cria, só neste cliente, apoios invisíveis para o jogador afundar um pouco nas bolinhas
 -- e descer junto com o buraco.
@@ -14,6 +21,7 @@ local UserInputService = game:GetService("UserInputService")
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 local Layout = require(ReplicatedStorage.Shared.Logic.Layout)
 local PoolRules = require(ReplicatedStorage.Shared.Logic.PoolRules)
+local PoolShapes = require(ReplicatedStorage.Shared.Logic.PoolShapes)
 local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Items = require(script.Parent.Parent.Lib.Items)
@@ -21,21 +29,26 @@ local Vacuum = require(script.Parent.VacuumController)
 
 local PoolController = {}
 
-local CELLS = Game.Pool.Cells
 local SIZE = Game.Pool.CellSize
 local LAYER = Game.Pool.LayerHeight
 local DIAMETER = SIZE * 1.2
 local FLYING_LIMIT = 6 -- itens sendo sugados por atualização
 -- celular (só toque) fica sem os detalhes para não pesar
 local DETAILED = not (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
--- camadas desenhadas a partir do topo; abaixo delas um enchimento escuro tampa o que sobrar de fresta
+-- camadas desenhadas a partir do topo; abaixo delas um enchimento escuro tampa o que sobrar de fresta.
+-- Este é o limite real de desenho: mesmo com 1 milhão de itens, cada coluna tem no máximo
+-- DRAWN_LAYERS Parts de bolinha + 1 enchimento + 1 apoio.
 local DRAWN_LAYERS = if DETAILED then 6 else 4
 local fillers: { BasePart } = {}
 
 local localPlayer = Players.LocalPlayer
 local folder: Folder
-local counts: { number } = {} -- bolinhas desenhadas por coluna
-local unit = 1 -- quantos itens cada bolinha vale
+local counts: { number } = {} -- bolinhas desenhadas por coluna (itens / renderUnit, arredondado para cima)
+local items: { number } = {} -- itens reais por coluna, como o servidor manda (para o escorrimento exato)
+local renderUnit = 1 -- quantos itens cada bolinha desenhada vale (só visual; não afeta a economia)
+local cells = Game.Pool.Cells -- lado da grade da fase atual (20/24/28)
+local shape = "Quadrada"
+local mask: { { boolean } } = {}
 local drawn: { { [number]: BasePart } } = {} -- drawn[coluna][nível]
 local supports: { BasePart } = {}
 local theme: any = nil
@@ -43,8 +56,7 @@ local origin = Vector3.zero -- centro da piscina, na altura do fundo
 local others: { [number]: BasePart } = {}
 local myPlot: number? = nil
 local built = ""
-
-local grid = PoolRules.new(CELLS, SIZE, 0)
+local grid: any = nil -- grade só para converter célula em posição (PoolRules.cellCenter)
 
 type Roll = { from: CFrame, to: Vector3, age: number, duration: number, axis: Vector3 }
 local rolling: { [BasePart]: Roll } = {} -- itens escorrendo
@@ -60,6 +72,12 @@ local function decoration(): Part
 	p.CanQuery = false
 	p.CastShadow = false
 	return p
+end
+
+local function isActive(cell: number): boolean
+	local col = (cell - 1) % cells + 1
+	local row = (cell - 1) // cells + 1
+	return PoolShapes.contains(mask, col, row)
 end
 
 -- Onde descansa o item do nível `level` da coluna.
@@ -87,21 +105,22 @@ local function forget(item: BasePart)
 end
 
 -- Menor nível desenhado: algumas camadas abaixo do topo, ou mais fundo se um vizinho estiver mais baixo.
+-- Vizinhos inativos não contam: eles são chão sólido, não buraco.
 local function lowestVisible(cell: number): number
-	local col = (cell - 1) % CELLS
-	local row = (cell - 1) // CELLS
+	local col = (cell - 1) % cells
+	local row = (cell - 1) // cells
 	local lowest = counts[cell] - (DRAWN_LAYERS - 1)
-	if col > 0 then
+	if col > 0 and isActive(cell - 1) then
 		lowest = math.min(lowest, counts[cell - 1] - 1)
 	end
-	if col < CELLS - 1 then
+	if col < cells - 1 and isActive(cell + 1) then
 		lowest = math.min(lowest, counts[cell + 1] - 1)
 	end
-	if row > 0 then
-		lowest = math.min(lowest, counts[cell - CELLS] - 1)
+	if row > 0 and isActive(cell - cells) then
+		lowest = math.min(lowest, counts[cell - cells] - 1)
 	end
-	if row < CELLS - 1 then
-		lowest = math.min(lowest, counts[cell + CELLS] - 1)
+	if row < cells - 1 and isActive(cell + cells) then
+		lowest = math.min(lowest, counts[cell + cells] - 1)
 	end
 	return math.max(1, lowest)
 end
@@ -120,12 +139,12 @@ local function fill(cell: number, lowest: number)
 	filler.Position = origin + Vector3.new(x, height / 2, z)
 end
 
--- O apoio segue a média da coluna e das vizinhas, para o jogador não quicar a cada item que cai.
+-- O apoio segue a média da coluna e das vizinhas ATIVAS, para o jogador não quicar a cada item que cai.
 local function supportTop(cell: number): number
-	local col = (cell - 1) % CELLS
+	local col = (cell - 1) % cells
 	local total, n = counts[cell] * 2, 2
-	for _, other in { cell - CELLS, cell + CELLS, if col > 0 then cell - 1 else 0, if col < CELLS - 1 then cell + 1 else 0 } do
-		if other >= 1 and other <= CELLS * CELLS then
+	for _, other in { cell - cells, cell + cells, if col > 0 then cell - 1 else 0, if col < cells - 1 then cell + 1 else 0 } do
+		if other >= 1 and other <= cells * cells and isActive(other) then
 			total += counts[other]
 			n += 1
 		end
@@ -139,6 +158,9 @@ end
 
 -- Ajusta as Parts e o apoio de uma coluna. `budget` = quantas bolinhas retiradas podem voar.
 local function redraw(cell: number, budget: number): number
+	if not isActive(cell) then
+		return budget -- célula inativa: chão sólido no servidor, nada para desenhar
+	end
 	local list = drawn[cell]
 	local height = counts[cell]
 	local lowest = lowestVisible(cell)
@@ -195,21 +217,30 @@ end
 
 local function buildOwn(data: any)
 	theme = Rules.theme(data.phase)
-	local depth = Rules.phaseDepth(data.phase)
+	shape = data.shape or "Quadrada"
+	cells = data.gridSize or Game.Pool.Cells
+	mask = PoolShapes.mask(shape, cells)
+	grid = PoolRules.new(cells, SIZE, 0, shape)
+	local depth = Rules.phaseDepth(data.phase, data.rebirths or 0)
+	renderUnit = Rules.renderUnit(data.phase, data.rebirths or 0)
 	local plot = Layout.plot(Game, data.plot)
-	local key = string.format("%d:%d:%d", data.plot, data.phase, data.total)
-	unit = PoolRules.unit(data.total, Game.Pool.MaxBalls)
+	local key = string.format("%d:%d:%d:%s:%d", data.plot, data.phase, data.total, shape, cells)
+	items = table.create(#data.counts, 0)
 	counts = table.create(#data.counts, 0)
-	for i, items in data.counts do
-		counts[i] = PoolRules.balls(items, unit)
+	for i, itemCount in data.counts do
+		items[i] = itemCount
+		counts[i] = math.ceil(itemCount / renderUnit)
 	end
 
 	if key ~= built then
 		built = key
 		clearOwn()
 		origin = Vector3.new(plot.x, -depth, plot.z)
-		for cell = 1, CELLS * CELLS do
+		for cell = 1, cells * cells do
 			drawn[cell] = {}
+			if not isActive(cell) then
+				continue -- sem apoio nem enchimento: a célula é chão sólido no servidor
+			end
 			local x, z = PoolRules.cellCenter(grid, cell)
 			local support = decoration()
 			support.Name = "Support"
@@ -220,7 +251,7 @@ local function buildOwn(data: any)
 			supports[cell] = support
 
 			-- cor do tema escurecida, variando por coluna: parece mais item na sombra
-			local rgb = theme.Colors[(cell * 7 + cell // CELLS) % #theme.Colors + 1]
+			local rgb = theme.Colors[(cell * 7 + cell // cells) % #theme.Colors + 1]
 			local filler = decoration()
 			filler.Name = "Filler"
 			filler.Material = Enum.Material.SmoothPlastic
@@ -230,7 +261,7 @@ local function buildOwn(data: any)
 			fillers[cell] = filler
 		end
 	end
-	for cell = 1, CELLS * CELLS do
+	for cell = 1, cells * cells do
 		redraw(cell, 0)
 	end
 	-- piscina recém-montada: os apoios já nascem no lugar
@@ -248,7 +279,8 @@ local function onDelta(delta: { number }, fromPets: boolean)
 	local changed: { number } = {}
 	for i = 1, #delta, 2 do
 		local cell = delta[i]
-		counts[cell] = PoolRules.balls(delta[i + 1], unit)
+		items[cell] = delta[i + 1]
+		counts[cell] = math.ceil(delta[i + 1] / renderUnit)
 		table.insert(changed, cell)
 	end
 	-- a coleta dos pets não manda bolinhas voando até você
@@ -259,9 +291,9 @@ local function onDelta(delta: { number }, fromPets: boolean)
 	end
 	-- os vizinhos podem ter ganhado uma lateral à mostra
 	for _, cell in changed do
-		local col = (cell - 1) % CELLS
-		for _, neighbor in { cell - CELLS, cell + CELLS, if col > 0 then cell - 1 else 0, if col < CELLS - 1 then cell + 1 else 0 } do
-			if neighbor >= 1 and neighbor <= CELLS * CELLS and not dirty[neighbor] then
+		local col = (cell - 1) % cells
+		for _, neighbor in { cell - cells, cell + cells, if col > 0 then cell - 1 else 0, if col < cells - 1 then cell + 1 else 0 } do
+			if neighbor >= 1 and neighbor <= cells * cells and isActive(neighbor) and not dirty[neighbor] then
 				dirty[neighbor] = true
 				redraw(neighbor, 0)
 			end
@@ -270,24 +302,27 @@ local function onDelta(delta: { number }, fromPets: boolean)
 end
 
 local function neighbors(cell: number): { number }
-	local col = (cell - 1) % CELLS
+	local col = (cell - 1) % cells
 	local list = {}
-	if col > 0 then
+	if col > 0 and isActive(cell - 1) then
 		table.insert(list, cell - 1)
 	end
-	if col < CELLS - 1 then
+	if col < cells - 1 and isActive(cell + 1) then
 		table.insert(list, cell + 1)
 	end
-	if cell > CELLS then
-		table.insert(list, cell - CELLS)
+	if cell > cells and isActive(cell - cells) then
+		table.insert(list, cell - cells)
 	end
-	if cell <= CELLS * (CELLS - 1) then
-		table.insert(list, cell + CELLS)
+	if cell <= cells * (cells - 1) and isActive(cell + cells) then
+		table.insert(list, cell + cells)
 	end
 	return list
 end
 
--- O servidor disse quem escorreu para onde: a própria peça rola até o lugar novo.
+-- O servidor disse quem escorreu para onde: cada movimento é 1 ITEM. A bolinha desenhada só rola
+-- quando o movimento cruza a fronteira de uma bolinha (itens[from] ou itens[to] muda de
+-- ceil(itens/renderUnit)); dentro da mesma bolinha, o escorrimento é invisível — e é isso que
+-- mantém as contagens desenhadas exatas em vez de derivarem com o tempo.
 local function onFlow(moves: { number })
 	if not myPlot or #supports == 0 then
 		return
@@ -296,33 +331,51 @@ local function onFlow(moves: { number })
 	local dirty: { [number]: boolean } = {}
 	for i = 1, #moves, 2 do
 		local from, to = moves[i], moves[i + 1]
-		local level = counts[from]
-		if level <= 0 then
-			continue
+		if items[from] and items[from] > 0 then
+			items[from] -= 1
+			items[to] += 1
+			local newFrom = math.ceil(items[from] / renderUnit)
+			local newTo = math.ceil(items[to] / renderUnit)
+			if newFrom < counts[from] and newTo > counts[to] then
+				-- uma bolinha desenhada rolou de uma coluna para a outra: anima o rolamento
+				local level = counts[from]
+				local item = drawn[from][level] or createItem(from, level)
+				drawn[from][level] = nil
+				counts[from] = newFrom
+				counts[to] = newTo
+				local old = drawn[to][counts[to]]
+				if old then
+					forget(old)
+					old:Destroy()
+				end
+				drawn[to][counts[to]] = item
+				pushed[item] = nil
+				local target = slot(to, counts[to], Random.new(to * 1000 + counts[to]))
+				local travel = (target - item.Position) * Vector3.new(1, 0, 1)
+				local axis = if travel.Magnitude > 0.05 then Vector3.yAxis:Cross(travel.Unit) else Vector3.xAxis
+				rolling[item] = {
+					from = item.CFrame,
+					to = target,
+					age = -((i // 2) % 5) * 0.03, -- não caem todos no mesmo instante
+					duration = flow.Seconds,
+					axis = axis,
+				}
+			elseif newFrom < counts[from] then
+				-- a coluna perdeu uma bolinha desenhada sem a vizinha ganhar uma: some com a do topo
+				local item = drawn[from][counts[from]]
+				if item then
+					forget(item)
+					item:Destroy()
+					drawn[from][counts[from]] = nil
+				end
+				counts[from] = newFrom
+			elseif newTo > counts[to] then
+				-- a vizinha ganhou uma bolinha desenhada: o redraw a cria
+				counts[to] = newTo
+			end
+			dirty[from] = true
+			dirty[to] = true
 		end
-		local item = drawn[from][level] or createItem(from, level)
-		drawn[from][level] = nil
-		counts[from] = level - 1
-		counts[to] += 1
-		local old = drawn[to][counts[to]]
-		if old then
-			forget(old)
-			old:Destroy()
-		end
-		drawn[to][counts[to]] = item
-		pushed[item] = nil
-		local target = slot(to, counts[to], Random.new(to * 1000 + counts[to]))
-		local travel = (target - item.Position) * Vector3.new(1, 0, 1)
-		local axis = if travel.Magnitude > 0.05 then Vector3.yAxis:Cross(travel.Unit) else Vector3.xAxis
-		rolling[item] = {
-			from = item.CFrame,
-			to = target,
-			age = -((i // 2) % 5) * 0.03, -- não caem todos no mesmo instante
-			duration = flow.Seconds,
-			axis = axis,
-		}
-		dirty[from] = true
-		dirty[to] = true
 	end
 	local all = table.clone(dirty)
 	for cell in dirty do
@@ -379,12 +432,15 @@ local function animatePush(dt: number)
 	local reach = 2.6
 	local near: { [BasePart]: Vector3 } = {}
 	local relative = root.Position - origin
-	local half = CELLS * SIZE / 2
+	local half = cells * SIZE / 2
 	local col = math.floor((relative.X + half) / SIZE)
 	local row = math.floor((relative.Z + half) / SIZE)
-	for r = math.max(0, row - 2), math.min(CELLS - 1, row + 2) do
-		for c = math.max(0, col - 2), math.min(CELLS - 1, col + 2) do
-			local cell = r * CELLS + c + 1
+	for r = math.max(0, row - 2), math.min(cells - 1, row + 2) do
+		for c = math.max(0, col - 2), math.min(cells - 1, col + 2) do
+			local cell = r * cells + c + 1
+			if not isActive(cell) then
+				continue
+			end
 			for level = math.max(1, counts[cell] - 2), counts[cell] do
 				local item = drawn[cell][level]
 				if item and not rolling[item] then
@@ -431,15 +487,16 @@ local function otherBlock(plotIndex: number): BasePart
 	return block
 end
 
--- Piscinas dos outros: um bloco com a altura do que ainda falta.
+-- Piscinas dos outros: um bloco com a altura do que ainda falta. É um bloco quadrado aproximado,
+-- no tamanho da grade da fase do dono; o formato exato só aparece na própria piscina.
 local function onPools(list: { any })
 	local present: { [number]: boolean } = {}
 	for _, info in list do
 		if info.userId ~= localPlayer.UserId then
 			present[info.plot] = true
 			local plot = Layout.plot(Game, info.plot)
-			local size = CELLS * SIZE
-			local depth = Rules.phaseDepth(info.phase)
+			local size = PoolShapes.gridSizeForPhase(info.phase) * SIZE
+			local depth = Rules.phaseDepth(info.phase, info.rebirths or 0)
 			local height = math.max(0.1, depth * info.fraction)
 			local block = otherBlock(info.plot)
 			local rgb = Rules.theme(info.phase).Colors[1]

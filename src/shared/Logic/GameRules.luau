@@ -4,6 +4,12 @@
 
 local GameRules = {}
 
+-- PoolShapes entra por script.Parent no Roblox e por caminho relativo nos testes (o CLI Luau
+-- não tem `script`); os dois jeitos carregam o mesmo módulo.
+local PoolShapes = if script ~= nil
+	then require(script.Parent.PoolShapes)
+	else require("./PoolShapes")
+
 export type State = {
 	coins: number,
 	carried: number, -- itens na mochila
@@ -67,12 +73,36 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return math.min(1e12, sizes[#sizes] * step * 10 ^ ((beyond - 1) // 3))
 	end
 
-	-- Profundidade do poço de uma fase (pelas bolinhas desenhadas, não pelos itens).
-	function R.phaseDepth(phase: number): number
+	-- Células ativas da fase (o formato depende da fase e dos rebirths; ver PoolShapes).
+	local function poolShape(phase: number, rebirths: number): (string, number, number)
+		local shape = PoolShapes.shapeForPhase(phase, rebirths)
+		local gridSize = PoolShapes.gridSizeForPhase(phase)
+		local active = PoolShapes.activeCount(PoolShapes.mask(shape, gridSize))
+		return shape, gridSize, active
+	end
+
+	-- Quantos itens vale cada bolinha DESENHADA no cliente (só visual; a economia usa itens reais).
+	-- A pilha desenhada é limitada ao teto do tier (PoolShapes.depthForPhase): piscinas gigantes
+	-- desenham cada bolinha valendo vários itens, mas só na tela — 1 item coletado continua sendo
+	-- 1 item na mochila e na venda.
+	function R.renderUnit(phase: number, rebirths: number?): number
 		local total = R.phaseItems(phase)
-		local balls = poolRules.balls(total, poolRules.unit(total, config.Pool.MaxBalls))
-		local _, depth = poolRules.depth(balls, config.Pool.Cells, config.Pool.LayerHeight)
-		return depth
+		local _, _, active = poolShape(phase, rebirths or 0)
+		local maxLayers = math.max(1, math.floor(PoolShapes.depthForPhase(phase) / config.Pool.LayerHeight))
+		local tallest = math.ceil(total / active) -- coluna mais alta, em itens
+		return math.max(1, math.ceil(tallest / maxLayers))
+	end
+
+	-- Profundidade VISUAL do poço de uma fase: a altura da pilha desenhada, limitada pelo teto do
+	-- tier (30 nas fases 1-3, 55 nas 4-6, 80 nas 7+). O fundo fica a esta profundidade; o nível
+	-- onde o jogador anda desce proporcionalmente a remaining/total. Não é a economia: o total de
+	-- itens da fase não muda com a profundidade.
+	function R.phaseDepth(phase: number, rebirths: number?): number
+		local total = R.phaseItems(phase)
+		local _, _, active = poolShape(phase, rebirths or 0)
+		local tallest = math.ceil(total / active)
+		local layers = math.ceil(tallest / R.renderUnit(phase, rebirths))
+		return layers * config.Pool.LayerHeight
 	end
 
 	function R.itemValue(phase: number, rebirths: number): number
@@ -201,10 +231,10 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return if Meta.boostActive(state, "Luck") then luck * 3 else luck
 	end
 
-	-- Experiência dos pets e progresso de missão para `items` recolhidos.
+	-- Experiência dos pets e progresso de missão para `items` recolhidos (itens reais, 1 por 1).
 	local function gathered(state: State, items: number)
 		if items > 0 then
-			Pets.train(state.pets, state.equipped, items / state.pool.unit * (1 + R.statueBuffs(state).Pet))
+			Pets.train(state.pets, state.equipped, items * (1 + R.statueBuffs(state).Pet))
 			Meta.progress(state, "Collect", items)
 		end
 	end
@@ -222,8 +252,9 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return math.floor(def.Cost * def.CostGrowth ^ level)
 	end
 
-	local function newPool(phase: number): any
-		return poolRules.new(config.Pool.Cells, config.Pool.CellSize, R.phaseItems(phase), config.Pool.MaxBalls)
+	local function newPool(phase: number, rebirths: number): any
+		local shape, gridSize = poolShape(phase, rebirths)
+		return poolRules.new(gridSize, config.Pool.CellSize, R.phaseItems(phase), shape, phase, rebirths)
 	end
 
 	function R.newState(): State
@@ -235,7 +266,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			rebirths = 0,
 			totalCollected = 0,
 			upgrades = {},
-			pool = newPool(1),
+			pool = newPool(1, 0),
 			tutorial = 1,
 			phaseTime = 0,
 			bestTime = 0,
@@ -308,7 +339,8 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		if #state.rares >= config.Rares.MaxPerPool then
 			return false
 		end
-		local cell = math.floor(random() * #state.pool.counts) + 1
+		-- os raros só nascem em células ativas do formato atual
+		local cell = state.pool.active[math.floor(random() * #state.pool.active) + 1]
 		table.insert(state.rares, { cell = cell, kind = pick(config.Rares.Kinds, "Weight", random()).Id })
 		return true
 	end
@@ -354,7 +386,8 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		local ready = math.floor(state.petCarry + 1e-6)
 		state.petCarry -= ready
 		local amount = math.min(ready, R.freeSpace(state))
-		local cell = math.floor(random() * #state.pool.counts) + 1
+		-- o ponto sorteado é uma célula ativa do formato atual
+		local cell = state.pool.active[math.floor(random() * #state.pool.active) + 1]
 		local x, z = poolRules.cellCenter(state.pool, cell)
 		local taken, changed = poolRules.collect(state.pool, x, z, 0, amount, true)
 		state.carried += taken
@@ -448,7 +481,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		state.coins += bonus + medalBonus
 		state.phase += 1
 		state.phaseTime = 0
-		state.pool = newPool(state.phase)
+		state.pool = newPool(state.phase, state.rebirths)
 		state.rares = {}
 		state.needsRares = true
 		return result
@@ -525,7 +558,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		state.carriedValue = 0
 		state.upgrades = {}
 		state.phaseTime = 0
-		state.pool = newPool(1)
+		state.pool = newPool(1, state.rebirths)
 		state.rares = {}
 		state.needsRares = true
 		return true
@@ -665,7 +698,12 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		-- perfis de antes do tutorial que já jogaram não o veem
 		local played = state.phase > 1 or state.rebirths > 0 or state.totalCollected > 0
 		state.tutorial = math.floor(num(data.tutorial, if played then 5 else 1, 1))
-		state.pool = poolRules.restore(config.Pool.Cells, config.Pool.CellSize, R.phaseItems(state.phase), data.cells, config.Pool.MaxBalls)
+		-- a grade muda com a fase (20/24/28) e o formato com fase+rebirths: um save antigo cuja
+		-- grade não bate com a atual vira piscina cheia, como já acontecia com dados inválidos.
+		-- Saves das fases 1-3 (grade 20) restauram exatos; o campo `unit` antigo é ignorado.
+		state.pool = poolRules.restore(PoolShapes.gridSizeForPhase(state.phase), config.Pool.CellSize,
+			R.phaseItems(state.phase), data.cells, PoolShapes.shapeForPhase(state.phase, state.rebirths),
+			state.phase, state.rebirths)
 		local untouched = state.pool.remaining == state.pool.total
 		state.phaseTime = num(data.phaseTime, if untouched then 0 else UNTIMED, 0)
 		state.bestTime = num(data.bestTime, 0, 0)

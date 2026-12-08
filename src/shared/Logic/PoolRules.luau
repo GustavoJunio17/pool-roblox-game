@@ -1,36 +1,76 @@
 --!strict
--- A piscina como DADOS: uma grade de colunas; cada coluna guarda quantos itens empilhados tem, e a
--- soma das colunas é exatamente o que falta. Cada bolinha desenhada vale `unit` itens (1 nas piscinas
--- pequenas; mais nas gigantes, para o poço não ficar fundo demais nem pesado). Módulo puro.
+-- A piscina como DADOS: uma grade de colunas; cada coluna guarda quantos ITENS empilhados tem, e a
+-- soma das colunas é exatamente o que falta. Contagem real: 1 item coletado = 1 item na mochila e
+-- na venda. Não existe mais `unit` (antes, cada bolinha desenhada valia vários itens nas piscinas
+-- gigantes) nem `MaxBalls` na lógica: o desenho continua quantizado, mas só no cliente
+-- (PoolController calcula o próprio renderUnit a partir do total; a economia nunca vê essa
+-- quantização). Módulo puro.
+--
+-- A grade tem `cells` x `cells` células, mas só as ativas da máscara do formato (`shape`, ver
+-- PoolShapes) guardam itens; as inativas ficam sempre em 0 e nunca recebem, cedem nem seguram
+-- itens — nem por coleta, nem por escorrimento, nem por restauração de save.
 --
 -- Coordenadas locais: (0, 0) é o centro da piscina; x e z em studs.
 -- Índice da célula: (linha z) * cells + (coluna x) + 1.
 
+-- PoolShapes entra por script.Parent no Roblox e por caminho relativo nos testes (o CLI Luau
+-- não tem `script`); os dois jeitos carregam o mesmo módulo.
+local PoolShapes = if script ~= nil
+	then require(script.Parent.PoolShapes)
+	else require("./PoolShapes")
+
 local PoolRules = {}
 
-export type Pool = { cells: number, cellSize: number, total: number, remaining: number, unit: number, counts: { number } }
+export type Pool = {
+	cells: number,
+	cellSize: number,
+	total: number,
+	remaining: number,
+	counts: { number },
+	shape: string,
+	phase: number,
+	rebirths: number,
+	mask: { { boolean } },
+	active: { number }, -- índices das células ativas, em ordem
+}
 
--- Quantos itens cada bolinha desenhada vale numa piscina de `total` itens.
-function PoolRules.unit(total: number, maxBalls: number): number
-	return math.max(1, math.ceil(total / maxBalls))
-end
-
--- Quantas bolinhas desenhar para `count` itens.
-function PoolRules.balls(count: number, unit: number): number
-	return math.ceil(count / unit)
-end
-
-function PoolRules.new(cells: number, cellSize: number, total: number, maxBalls: number?): Pool
-	local n = cells * cells
-	local unit = if maxBalls then PoolRules.unit(total, maxBalls) else 1
-	local balls = total // unit
-	local counts = table.create(n, (balls // n) * unit)
-	-- a camada incompleta fica espalhada, não só numa borda (389 é primo)
-	for i = 0, balls % n - 1 do
-		counts[(i * 389) % n + 1] += unit
+function PoolRules.new(gridSize: number, cellSize: number, total: number, shape: string?, phase: number?, rebirths: number?): Pool
+	shape = shape or "Quadrada"
+	phase = phase or 1
+	rebirths = rebirths or 0
+	local mask = PoolShapes.mask(shape, gridSize)
+	local active: { number } = {}
+	for row = 1, gridSize do
+		for col = 1, gridSize do
+			if mask[row][col] then
+				table.insert(active, (row - 1) * gridSize + col)
+			end
+		end
 	end
-	counts[1] += total - balls * unit
-	return { cells = cells, cellSize = cellSize, total = total, remaining = total, unit = unit, counts = counts }
+	local n = #active
+	local counts = table.create(gridSize * gridSize, 0)
+	if n > 0 and total > 0 then
+		-- o total se reparte só entre as ativas; a sobra fica espalhada, não só numa borda (389 é primo)
+		local base = total // n
+		for _, i in active do
+			counts[i] = base
+		end
+		for j = 0, total % n - 1 do
+			counts[active[(j * 389) % n + 1]] += 1
+		end
+	end
+	return {
+		cells = gridSize,
+		cellSize = cellSize,
+		total = total,
+		remaining = total,
+		counts = counts,
+		shape = shape,
+		phase = phase,
+		rebirths = rebirths,
+		mask = mask,
+		active = active,
+	}
 end
 
 function PoolRules.cellCenter(pool: Pool, index: number): (number, number)
@@ -40,15 +80,23 @@ function PoolRules.cellCenter(pool: Pool, index: number): (number, number)
 	return (col + 0.5) * pool.cellSize - half, (row + 0.5) * pool.cellSize - half
 end
 
-function PoolRules.contains(pool: Pool, x: number, z: number): boolean
-	local half = pool.cells * pool.cellSize / 2
-	return math.abs(x) <= half and math.abs(z) <= half
+-- A célula (coluna, linha) 0-based é ativa?
+local function activeAt(pool: Pool, index: number): boolean
+	local col = (index - 1) % pool.cells + 1
+	local row = (index - 1) // pool.cells + 1
+	return PoolShapes.contains(pool.mask, col, row)
 end
 
--- Camadas e profundidade de uma piscina cheia com `total` bolinhas.
-function PoolRules.depth(total: number, cells: number, layerHeight: number): (number, number)
-	local layers = math.ceil(total / (cells * cells))
-	return layers, layers * layerHeight
+function PoolRules.isActive(pool: Pool, index: number): boolean
+	return activeAt(pool, index)
+end
+
+-- O ponto (x, z) está dentro de uma célula ATIVA? Fora da grade ou sobre célula inativa, não.
+function PoolRules.contains(pool: Pool, x: number, z: number): boolean
+	local half = pool.cells * pool.cellSize / 2
+	local col = math.floor((x + half) / pool.cellSize) + 1
+	local row = math.floor((z + half) / pool.cellSize) + 1
+	return PoolShapes.contains(pool.mask, col, row)
 end
 
 -- Quantas camadas por coluna de distância tem a cratera que o sugador abre.
@@ -64,15 +112,18 @@ function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amo
 		return 0, changed
 	end
 
+	-- o desnível da cratera é proporcional à altura média das colunas: sem isso, numa piscina de
+	-- 1 milhão de itens o desnível de alguns itens não faria o centro descer mais que a borda
+	local average = if #pool.active > 0 then pool.total / #pool.active else 0
 	local near: { { i: number, d: number, off: number } } = {}
 	-- a meia célula extra garante que a coluna sob o jogador sempre conta
 	local reach = radius + pool.cellSize / 2
 	for i, count in pool.counts do
-		if count > 0 then
+		if count > 0 and activeAt(pool, i) then
 			local cx, cz = PoolRules.cellCenter(pool, i)
 			local d = (cx - x) ^ 2 + (cz - z) ^ 2
 			if anywhere or d <= reach * reach then
-				table.insert(near, { i = i, d = d, off = DIG_SLOPE * pool.unit * math.sqrt(d) / pool.cellSize })
+				table.insert(near, { i = i, d = d, off = DIG_SLOPE * average * math.sqrt(d) / pool.cellSize })
 			end
 		end
 	end
@@ -113,42 +164,45 @@ function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amo
 	return taken, changed
 end
 
--- Escorrimento: enquanto uma coluna estiver mais de `maxStep` itens acima de uma vizinha, o item do topo
--- rola para a vizinha mais baixa. Faz no máximo `maxMoves` por chamada, então o monte desmorona aos
--- poucos. Retorna os movimentos em pares (origem, destino), na ordem em que aconteceram.
+-- Escorrimento: enquanto uma coluna estiver mais de `maxStep` itens acima de uma vizinha ATIVA, o
+-- item do topo rola para a vizinha mais baixa. Faz no máximo `maxMoves` por chamada, então o monte
+-- desmorona aos poucos. Move 1 item por vez (contagem real). Retorna os movimentos em pares
+-- (origem, destino), na ordem em que aconteceram.
 function PoolRules.settle(pool: Pool, maxStep: number, maxMoves: number): { number }
 	local moves: { number } = {}
 	local cells = pool.cells
 	local counts = pool.counts
 	local n = cells * cells
 	local made = 0
-	local ball = pool.unit -- escorre uma bolinha desenhada por vez
-	maxStep *= ball
 	local moved = true
 	while moved and made < maxMoves do
 		moved = false
 		for k = 0, n - 1 do
 			-- ordem embaralhada, para não escorrer sempre para o mesmo lado
 			local i = (k * 389 + pool.remaining) % n + 1
+			-- inativa nunca guarda item; se algum dado estranho a encheu, ela não escorre nem recebe
+			if not activeAt(pool, i) then
+				continue
+			end
 			local height = counts[i]
 			if height > maxStep then
 				local col = (i - 1) % cells
 				local target, low = 0, height - maxStep
-				if col > 0 and counts[i - 1] < low then
+				if col > 0 and activeAt(pool, i - 1) and counts[i - 1] < low then
 					target, low = i - 1, counts[i - 1]
 				end
-				if col < cells - 1 and counts[i + 1] < low then
+				if col < cells - 1 and activeAt(pool, i + 1) and counts[i + 1] < low then
 					target, low = i + 1, counts[i + 1]
 				end
-				if i > cells and counts[i - cells] < low then
+				if i > cells and activeAt(pool, i - cells) and counts[i - cells] < low then
 					target, low = i - cells, counts[i - cells]
 				end
-				if i <= n - cells and counts[i + cells] < low then
+				if i <= n - cells and activeAt(pool, i + cells) and counts[i + cells] < low then
 					target, low = i + cells, counts[i + cells]
 				end
 				if target ~= 0 then
-					counts[i] -= ball
-					counts[target] += ball
+					counts[i] -= 1
+					counts[target] += 1
 					table.insert(moves, i)
 					table.insert(moves, target)
 					made += 1
@@ -164,14 +218,21 @@ function PoolRules.settle(pool: Pool, maxStep: number, maxMoves: number): { numb
 end
 
 -- Reconstrói uma piscina a partir das contagens salvas; dados inválidos viram piscina cheia.
-function PoolRules.restore(cells: number, cellSize: number, total: number, saved: any, maxBalls: number?): Pool
-	local pool = PoolRules.new(cells, cellSize, total, maxBalls)
-	if type(saved) ~= "table" or #saved ~= cells * cells then
+-- `saved` aceita a lista de contagens ou uma tabela com o campo `counts` (e, se houver, `unit`,
+-- que é ignorado: saves antigos guardavam quantos itens cada bolinha desenhada valia, e esse
+-- multiplicador não existe mais). Itens salvos em células hoje inativas (o formato da fase
+-- mudou) são redistribuídos entre as ativas, sem mudar o total restante.
+function PoolRules.restore(gridSize: number, cellSize: number, total: number, saved: any, shape: string?, phase: number?, rebirths: number?): Pool
+	local pool = PoolRules.new(gridSize, cellSize, total, shape, phase, rebirths)
+	if type(saved) == "table" and type(saved.counts) == "table" then
+		saved = saved.counts -- ignora saved.unit e qualquer outro campo
+	end
+	if type(saved) ~= "table" or #saved ~= gridSize * gridSize then
 		return pool
 	end
 	local remaining = 0
-	local counts = table.create(cells * cells, 0)
-	for i = 1, cells * cells do
+	local counts = table.create(gridSize * gridSize, 0)
+	for i = 1, gridSize * gridSize do
 		local v = saved[i]
 		if type(v) ~= "number" or v ~= v or v < 0 or v > total then
 			return pool
@@ -181,6 +242,23 @@ function PoolRules.restore(cells: number, cellSize: number, total: number, saved
 	end
 	if remaining <= 0 or remaining > total then
 		return pool
+	end
+	-- tira os itens das inativas e os espalha entre as ativas, mantendo o restante
+	local stray = 0
+	for i = 1, gridSize * gridSize do
+		if counts[i] > 0 and not activeAt(pool, i) then
+			stray += counts[i]
+			counts[i] = 0
+		end
+	end
+	if stray > 0 and #pool.active > 0 then
+		local base = stray // #pool.active
+		for _, i in pool.active do
+			counts[i] += base
+		end
+		for j = 0, stray % #pool.active - 1 do
+			counts[pool.active[(j * 389) % #pool.active + 1]] += 1
+		end
 	end
 	pool.counts = counts
 	pool.remaining = remaining

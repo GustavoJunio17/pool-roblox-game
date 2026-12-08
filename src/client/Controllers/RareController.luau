@@ -21,6 +21,7 @@ function RareController.Start()
 	folder.Name = "Rares"
 	folder.Parent = workspace
 
+	-- grade só para converter célula em posição; acompanha a fase atual (tamanho e formato)
 	local grid = PoolRules.new(Game.Pool.Cells, Game.Pool.CellSize, 0)
 	local plotIndex: number? = nil
 	local rares: { any } = {}
@@ -106,6 +107,7 @@ function RareController.Start()
 
 	Net.OnClientEvent("PoolFull", function(data: any)
 		plotIndex = data.plot
+		grid = PoolRules.new(data.gridSize or Game.Pool.Cells, Game.Pool.CellSize, 0, data.shape or "Quadrada")
 		sync()
 	end)
 	Net.OnClientEvent("State", function(s: any)

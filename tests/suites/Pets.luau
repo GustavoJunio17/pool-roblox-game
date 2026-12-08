@@ -79,7 +79,9 @@ return function(test: (string, () -> ()) -> ())
 		assert(P.level(s.pets["Patinho:0"].xp) == 2)
 		assert(P.level(1e12) == Config.Pets.MaxLevel)
 		local before = s.pets["Patinho:0"].xp
-		R.collect(s, 0, 0, 1)
+		-- o centro da fase 1 (Anel) é inativo: coleta-se de uma célula ativa do formato
+		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
+		R.collect(s, x, z, 1)
 		assert(s.pets["Patinho:0"].xp > before)
 	end)
 

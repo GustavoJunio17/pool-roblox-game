@@ -1,5 +1,6 @@
 --!strict
 local PoolRules = require("../../src/shared/Logic/PoolRules")
+local PoolShapes = require("../../src/shared/Logic/PoolShapes")
 
 local function sum(list: { number }): number
 	local s = 0
@@ -104,6 +105,131 @@ return function(test: (string, () -> ()) -> ())
 		for _, bad in { nil :: any, "x", { 1, 2 }, table.create(256, -1), table.create(256, 0), table.create(256, 0 / 0) } do
 			local pool = PoolRules.restore(16, 3, 1000, bad)
 			assert(pool.remaining == 1000)
+		end
+	end)
+
+	test("os formatos são 7, nesta ordem", function()
+		local list = PoolShapes.list()
+		assert(#list == 7)
+		assert(list[1] == "Quadrada" and list[2] == "Redonda" and list[3] == "Retangular" and list[4] == "Cruz"
+			and list[5] == "Losango" and list[6] == "Anel" and list[7] == "L")
+	end)
+
+	test("cada formato tem a quantidade esperada de células ativas", function()
+		local expected = { Quadrada = 400, Redonda = 316, Retangular = 240, Cruz = 204, Losango = 220, Anel = 236, L = 175 }
+		for name, count in expected do
+			local mask = PoolShapes.mask(name, 20)
+			assert(PoolShapes.activeCount(mask) == count, name .. ": " .. PoolShapes.activeCount(mask))
+		end
+	end)
+
+	test("formatos simétricos giram 180 graus; o L espelha na diagonal", function()
+		for _, name in { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango", "Anel" } do
+			local mask = PoolShapes.mask(name, 20)
+			for r = 1, 20 do
+				for c = 1, 20 do
+					assert(mask[r][c] == mask[21 - r][21 - c], name)
+				end
+			end
+		end
+		local l = PoolShapes.mask("L", 20)
+		for r = 1, 20 do
+			for c = 1, 20 do
+				assert(l[r][c] == l[21 - c][21 - r], "L")
+			end
+		end
+	end)
+
+	test("o meio da borda esquerda é ativo em todos os formatos (ancora da escada)", function()
+		for _, size in { 20, 24, 28 } do
+			local mid = math.floor(size / 2) + 1
+			for _, name in PoolShapes.list() do
+				assert(PoolShapes.contains(PoolShapes.mask(name, size), 1, mid), name .. " " .. size)
+			end
+		end
+	end)
+
+	test("o formato da fase é determinístico e varia entre fases", function()
+		for phase = 1, 30 do
+			for rebirths = 0, 3 do
+				assert(PoolShapes.shapeForPhase(phase, rebirths) == PoolShapes.shapeForPhase(phase, rebirths))
+			end
+		end
+		local seen: { [string]: boolean } = {}
+		for phase = 1, 7 do
+			seen[PoolShapes.shapeForPhase(phase, 0)] = true
+		end
+		local count = 0
+		for _ in seen do
+			count += 1
+		end
+		assert(count == 7, "fases 1-7 deviam cobrir os 7 formatos")
+		assert(PoolShapes.shapeForPhase(1, 1) ~= PoolShapes.shapeForPhase(1, 0), "rebirth muda o formato")
+	end)
+
+	test("o tamanho da grade e a profundidade visual seguem os tiers", function()
+		assert(PoolShapes.gridSizeForPhase(1) == 20 and PoolShapes.gridSizeForPhase(3) == 20)
+		assert(PoolShapes.gridSizeForPhase(4) == 24 and PoolShapes.gridSizeForPhase(6) == 24)
+		assert(PoolShapes.gridSizeForPhase(7) == 28 and PoolShapes.gridSizeForPhase(99) == 28)
+		assert(PoolShapes.depthForPhase(1) == 30 and PoolShapes.depthForPhase(3) == 30)
+		assert(PoolShapes.depthForPhase(4) == 55 and PoolShapes.depthForPhase(6) == 55)
+		assert(PoolShapes.depthForPhase(7) == 80 and PoolShapes.depthForPhase(99) == 80)
+	end)
+
+	test("contains da máscara só aceita célula ativa dentro da grade", function()
+		local mask = PoolShapes.mask("Redonda", 20)
+		assert(PoolShapes.contains(mask, 10, 10) and PoolShapes.contains(mask, 1, 11))
+		assert(not PoolShapes.contains(mask, 1, 1) and not PoolShapes.contains(mask, 0, 10))
+		assert(not PoolShapes.contains(mask, 21, 10) and not PoolShapes.contains(mask, 10, 0))
+	end)
+
+	test("a soma das colunas é o total real em todos os formatos, sem multiplicador", function()
+		for _, name in PoolShapes.list() do
+			local pool = PoolRules.new(20, 1.6, 10000, name)
+			assert(pool.unit == nil, name .. " não pode ter unit")
+			assert(sum(pool.counts) == 10000 and pool.remaining == 10000)
+			for i, count in pool.counts do
+				if not PoolRules.isActive(pool, i) then
+					assert(count == 0, name .. " célula inativa com itens")
+				end
+			end
+		end
+	end)
+
+	test("fora da máscara não contém, não coleta e não escorre", function()
+		local pool = PoolRules.new(20, 1.6, 10000, "Anel")
+		local cornerX, cornerZ = PoolRules.cellCenter(pool, 1) -- canto: inativo no Anel
+		assert(not PoolRules.contains(pool, cornerX, cornerZ))
+		assert(PoolRules.collect(pool, cornerX, cornerZ, 0, 100, false) == 0)
+		-- dado estranho numa célula inativa: nem coleta com ímã nem escorre para as ativas
+		pool.counts[1] = 500
+		pool.remaining += 500
+		pool.total += 500
+		assert(PoolRules.collect(pool, 0, 0, 0, pool.remaining, true) == 10000)
+		assert(pool.counts[1] == 500 and pool.remaining == 500)
+		PoolRules.settle(pool, 1, 100)
+		assert(pool.counts[1] == 500, "inativa não pode escorrer")
+		assert(sum(pool.counts) == 500)
+	end)
+
+	test("save antigo com unit é ignorado sem quebrar", function()
+		local saved = table.create(400, 2)
+		saved.unit = 50 -- campo antigo: cada bolinha desenhada valia 50 itens
+		local pool = PoolRules.restore(20, 1.6, 1000, saved)
+		assert(pool.remaining == 800 and pool.unit == nil)
+		local wrapped = { counts = table.create(400, 2), unit = 50 }
+		local pool2 = PoolRules.restore(20, 1.6, 1000, wrapped)
+		assert(pool2.remaining == 800 and pool2.unit == nil)
+	end)
+
+	test("restaurar redistribui itens de células hoje inativas sem mudar o restante", function()
+		local square = PoolRules.new(20, 1.6, 1000, "Quadrada")
+		local ring = PoolRules.restore(20, 1.6, 1000, square.counts, "Anel")
+		assert(ring.remaining == 1000 and sum(ring.counts) == 1000)
+		for i, count in ring.counts do
+			if not PoolRules.isActive(ring, i) then
+				assert(count == 0, "inativa com itens depois de restaurar")
+			end
 		end
 	end)
 end

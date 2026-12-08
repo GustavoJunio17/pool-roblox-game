@@ -82,11 +82,14 @@ end
 local function sendPool(player: Player, state: GameRules.State)
 	local index = PlotService.IndexOf(player)
 	if index then
-		PlotService.SetDepth(index, Rules.phaseDepth(state.phase))
+		PlotService.SetPool(index, state.pool.shape, state.pool.cells, Rules.phaseDepth(state.phase, state.rebirths))
 	end
 	Net.FireClient("PoolFull", player, {
 		plot = index,
 		phase = state.phase,
+		rebirths = state.rebirths,
+		shape = state.pool.shape,
+		gridSize = state.pool.cells,
 		total = state.pool.total,
 		counts = state.pool.counts,
 	})
@@ -371,7 +374,7 @@ local function summary(): { any }
 		local index = PlotService.IndexOf(player)
 		if index then
 			local fraction = state.pool.remaining / state.pool.total
-			table.insert(list, { plot = index, userId = player.UserId, phase = state.phase, fraction = fraction })
+			table.insert(list, { plot = index, userId = player.UserId, phase = state.phase, rebirths = state.rebirths, fraction = fraction })
 			local cleared = math.floor((1 - fraction) * 100)
 			PlotService.SetSign(index, string.format("%s\nFase %d · %d%% limpa", player.DisplayName, state.phase, cleared))
 		end

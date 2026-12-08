@@ -102,11 +102,13 @@ end
 
 -- Quando os pets coletam, um deles mergulha no ponto de onde saiu o item.
 local function diving()
+	-- grade só para converter célula em posição; acompanha a fase atual (tamanho e formato)
 	local grid = PoolRules.new(Game.Pool.Cells, Game.Pool.CellSize, 0)
 	local plotIndex: number? = nil
 	local next = 0
 	Net.OnClientEvent("PoolFull", function(data: any)
 		plotIndex = data.plot
+		grid = PoolRules.new(data.gridSize or Game.Pool.Cells, Game.Pool.CellSize, 0, data.shape or "Quadrada")
 	end)
 	Net.OnClientEvent("PoolDelta", function(delta: { number }, fromPets: boolean)
 		local follower = followers[Players.LocalPlayer]
