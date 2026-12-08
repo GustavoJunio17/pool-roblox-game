@@ -38,7 +38,8 @@ return function(test: (string, () -> ()) -> ())
 		local s = R.newState()
 		assert(s.pool.total == 1000 and s.pool.remaining == 1000)
 		assert(R.stat(s, "Collector") == 1)
-		local x, z = 0, 0
+		-- o centro da fase 1 (Anel) é inativo: coleta-se de uma célula ativa do formato
+		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
 		local grabs = {}
 		for _ = 1, 20 do -- 4 segundos em ticks de 0,2 s
 			local taken = R.collect(s, x, z, 0.2)
@@ -50,10 +51,11 @@ return function(test: (string, () -> ()) -> ())
 		assert(R.collect(s, x, z, 0.25) == R.statAt("Collector", 4))
 	end)
 
-	test("a piscina inicial é rasa e as seguintes afundam", function()
-		local _, first = PoolRules.depth(Config.Pool.Sizes[1], Config.Pool.Cells, Config.Pool.LayerHeight)
-		local _, fourth = PoolRules.depth(Config.Pool.Sizes[4], Config.Pool.Cells, Config.Pool.LayerHeight)
-		assert(first < 6 and fourth > 60)
+	test("a piscina inicial é rasa e as seguintes afundam, até o teto do tier", function()
+		assert(R.phaseDepth(1) < 10, "fase 1: " .. R.phaseDepth(1))
+		assert(R.phaseDepth(4) > 40, "fase 4: " .. R.phaseDepth(4))
+		assert(R.phaseDepth(9) <= 80, "fase 9: " .. R.phaseDepth(9))
+		assert(R.phaseDepth(24) <= 80, "fase 24: " .. R.phaseDepth(24))
 	end)
 
 	test("voltar só teleporta quem está longe", function()

@@ -3,6 +3,7 @@ local Config = require("../../src/shared/Config/Game")
 local GameRules = require("../../src/shared/Logic/GameRules")
 local Layout = require("../../src/shared/Logic/Layout")
 local PoolRules = require("../../src/shared/Logic/PoolRules")
+local PoolShapes = require("../../src/shared/Logic/PoolShapes")
 local PetRules = require("../../src/shared/Logic/PetRules")
 local MetaRules = require("../../src/shared/Logic/MetaRules")
 
@@ -16,23 +17,26 @@ return function(test: (string, () -> ()) -> ())
 		end
 	end)
 
-	test("piscinas gigantes não ficam mais fundas nem criam bolinhas demais", function()
+	test("piscinas gigantes não ficam mais fundas que o teto do tier e contam item por item", function()
 		for phase = 1, 24 do
-			local s = R.newState()
 			local total = R.phaseItems(phase)
-			local pool = PoolRules.new(Config.Pool.Cells, Config.Pool.CellSize, total, Config.Pool.MaxBalls)
-			local sum, balls = 0, 0
+			local pool = PoolRules.new(PoolShapes.gridSizeForPhase(phase), Config.Pool.CellSize, total,
+				PoolShapes.shapeForPhase(phase, 0), phase, 0)
+			local sum = 0
 			for _, count in pool.counts do
 				sum += count
-				balls += PoolRules.balls(count, pool.unit)
 			end
-			assert(sum == total and balls <= Config.Pool.MaxBalls + 1, phase .. ": " .. balls)
-			assert(R.phaseDepth(phase) <= 70 and s.pool.unit == 1)
+			assert(sum == total, phase .. ": soma " .. sum .. " != " .. total)
+			assert(pool.unit == nil, "a lógica não pode ter unit")
+			assert(R.phaseDepth(phase, 0) <= 80, phase .. ": profundidade " .. R.phaseDepth(phase, 0))
+			-- o desenho quantiza, mas só no cliente: a profundidade visual cabe no tier
+			assert(R.renderUnit(phase, 0) >= 1)
 		end
 	end)
 
 	test("coleta e escorrimento em piscina gigante não perdem itens", function()
-		local pool = PoolRules.new(Config.Pool.Cells, Config.Pool.CellSize, 1000000, Config.Pool.MaxBalls)
+		local pool = PoolRules.new(PoolShapes.gridSizeForPhase(9), Config.Pool.CellSize, 1000000,
+			PoolShapes.shapeForPhase(9, 0), 9, 0)
 		local taken = PoolRules.collect(pool, 0, 0, 3, 12345, false)
 		assert(taken == 12345 and pool.remaining == 1000000 - 12345)
 		PoolRules.settle(pool, 1, 60)
@@ -88,20 +92,25 @@ return function(test: (string, () -> ()) -> ())
 		assert(not ok and reason == "MaxLevel")
 	end)
 
-	test("limpar a piscina passa de fase com bônus", function()
+	test("limpar a piscina passa de fase com bônus e muda o formato", function()
 		local s = R.newState()
 		assert(R.tryAdvance(s) == nil)
+		local shape = s.pool.shape
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
 		local clear = R.tryAdvance(s)
 		assert(clear and clear.bonus > 0 and s.phase == 2)
 		assert(s.pool.remaining == R.phaseItems(2))
+		assert(s.pool.shape ~= shape, "nova fase, novo formato")
+		assert(s.pool.cells == PoolShapes.gridSizeForPhase(2))
 	end)
 
 	test("o ímã permite terminar a piscina parado", function()
 		local s = R.newState()
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total - 20, true)
+		-- o centro da fase 1 (Anel) é inativo: coleta-se de uma célula ativa do formato
+		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
 		for _ = 1, 100 do
-			R.collect(s, 0, 0, 0.2)
+			R.collect(s, x, z, 0.2)
 		end
 		assert(s.pool.remaining == 0, "sobraram " .. s.pool.remaining)
 	end)

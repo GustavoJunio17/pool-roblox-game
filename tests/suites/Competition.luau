@@ -44,7 +44,9 @@ return function(test: (string, () -> ()) -> ())
 
 	test("piscina começada antes das medalhas não ganha medalha", function()
 		local s = R.newState()
-		PoolRules.collect(s.pool, 0, 0, 4, 500, false)
+		-- o centro da fase 1 (Anel) é inativo: coleta-se de uma célula ativa do formato
+		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
+		PoolRules.collect(s.pool, x, z, 4, 500, false)
 		local old = R.serialize(s)
 		old.phaseTime = nil
 		local loaded = R.deserialize(old)

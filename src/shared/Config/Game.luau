@@ -105,13 +105,18 @@ return {
 	Meta = { Name = "Pool", Version = "0.14.0" },
 
 	Pool = {
-		-- cada item é uma bolinha de verdade, empilhada em Cells x Cells colunas
-		Cells = 20,
-		CellSize = 1.6, -- studs (piscina de 32 x 32: estreita e bem funda)
+		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
+		-- Cells é a largura MÁXIMA da grade (fases 7+); o tamanho real de cada fase vem de
+		-- PoolShapes.gridSizeForPhase (20 nas fases 1-3, 24 nas 4-6, 28 nas 7+). O terreno, o buraco
+		-- no chão, a venda e a base usam este máximo para não se moverem quando a fase muda.
+		Cells = 28,
+		CellSize = 1.6, -- studs (piscina de até 44.8 x 44.8 nas fases 7+)
 		LayerHeight = 1.35, -- altura de cada camada de bolinhas
 		-- itens por fase: as primeiras da lista; depois segue 1-2-5 (2M, 5M, 10M, 20M...)
 		Sizes = { 1000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000 },
-		MaxBalls = 20000, -- bolinhas desenhadas no máximo; em piscinas maiores cada uma vale várias
+		-- sem MaxBalls: o limite de bolinhas desenhadas não existe mais na lógica. O cliente desenha
+		-- só as camadas do topo de cada coluna (DRAWN_LAYERS em PoolController) e quantiza cada
+		-- bolinha desenhada para caber no teto de profundidade do tier — só visual, nunca economia.
 		GrabSeconds = 0.25, -- intervalo entre uma pegada e outra
 		MagnetFraction = 0.02, -- com menos que isto restando, o coletor puxa da piscina inteira
 	},

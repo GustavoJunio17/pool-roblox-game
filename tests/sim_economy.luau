@@ -27,7 +27,8 @@ while t < HOURS * 3600 do
 	s.phaseTime += 0.2
 
 	if R.freeSpace(s) == 0 then
-		local walk = 2 * 32 / R.stat(s, "Speed") -- ida e volta até a venda
+		-- ida e volta até a venda: do centro ao pad (metade máxima da grade + vão) e de volta
+		local walk = 2 * (Config.Pool.Cells * Config.Pool.CellSize / 2 + Config.World.SellPadGap) / R.stat(s, "Speed")
 		t += walk
 		s.phaseTime += walk
 		R.sell(s)
