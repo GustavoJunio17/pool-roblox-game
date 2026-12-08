@@ -1,0 +1,6 @@
+sourcemap.json
+*.rbxl
+*.rbxlx
+dist/
+__pycache__/
+*.pyc

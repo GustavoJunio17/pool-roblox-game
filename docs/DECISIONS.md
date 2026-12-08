@@ -1,0 +1,58 @@
+# Decisões
+
+- **D-001** Uma piscina por jogador (escolha do dono), não compartilhada.
+- **D-002** Bolinhas são dados, não Parts, no servidor. (A premissa de 1 milhão foi trocada pela D-015.)
+- **D-003** Coleta automática ao andar na piscina; funciona igual no PC e no celular.
+- **D-004** Abaixo de 2% restante o coletor puxa a piscina inteira, para não caçar as últimas bolinhas.
+- **D-005** A mochila guarda o valor do que foi coletado, então trocar de fase não muda o preço dela.
+- **D-006** 8 terrenos por servidor.
+- **D-007** (substituída pela D-015) Peças somem em curva (`DrainCurve`) e afundam ao alcance do coletor: com 1 milhão, a proporção
+  exata mal mudava a tela.
+- **D-008** Sem teleporte para vender; só "voltar à minha piscina" quando longe. Assim o Tênis tem utilidade.
+- **D-009** Sons usam os arquivos que vêm com o Roblox; trocáveis em `Config/Audio`.
+- **D-010** A corrida mede o aproveitamento do próprio coletor, para iniciante ativo poder ganhar de veterano.
+- **D-011** Sem DataStore, os placares mostram o ranking só do servidor.
+- **D-012** Gemas só se ganham jogando; as chances dos ovos ficam visíveis.
+- **D-013** Os 3 melhores pets são equipados sozinhos, sem tela de inventário.
+- **D-014** A coleta dos pets não conta na corrida.
+- **D-015** (pedido do dono) Quantidade real: 10.000 bolinhas num poço fundo, 1 por vez no início, e cada uma
+  retirada baixa o nível. Save novo (`PoolTycoon_v2`), pois o antigo não é compatível.
+- **D-016** Só passes de compra única; nada de sorteio pago.
+- **D-017** Quem tem passe fica fora do ranking de tempo, para o placar continuar justo.
+- **D-018** O aviso de compra concluída não libera nada sozinho; o servidor confirma a posse antes.
+- **D-019** Modelos feitos por código com peças do Roblox, sem arquivos enviados; detalhes só no topo e
+  desligados no celular, por desempenho.
+- **D-020** (pedido do dono) Poço mais estreito e bem mais fundo, com os mesmos 10.000 itens.
+- **D-021** Fluidez por regra de monte (degrau máximo por tema), não por física: milhares de peças com física
+  travariam o jogo.
+- **D-022** Botão Subir no fundo do poço; ele deixa na entrada da piscina, não na venda (mantém a D-008).
+- **D-023** (pedido do dono) Iluminação `Future` com sombras mais fortes; o Roblox reduz sozinho em aparelhos fracos.
+- **D-024** Música só de áudio público e gratuito publicado pela APM no Roblox.
+- **D-025** O escorregar é conduzido no cliente (dono do personagem); não dá vantagem no jogo.
+
+- **D-026** Ovos e impulsos custam só gemas ganhas jogando: não há sorteio pago com Robux.
+- **D-027** Impulso comprado com gemas conta para o ranking de tempo (qualquer um consegue); passe pago não.
+- **D-028** Construções da base são permanentes; o cofre da usina zera no rebirth.
+- **D-029** Interface clara com contorno grosso; só moedas, gemas, fase e menu ficam sempre na tela.
+- **D-030** Hall da Fama foi para a ponta oeste da rua, para dar lugar às bases.
+
+- **D-031** Base inteira leva cerca de 1h20 de jogo ativo (simulação); raros por piscina nova caíram de 5 para 3
+  e as missões ficaram maiores, para gema não sobrar.
+
+- **D-032** Modo de teste (dinheiro infinito) só no Studio, com banco de dados separado (`_teste`) e sem
+  gravar no ranking mundial.
+- **D-033** Parede invisível na cerca; piscina dos outros jogadores é sólida por cima.
+
+- **D-034** Pets no estilo "chibi" (cabeça grande, olhos pretos brilhantes, bochechas); dourado e arco-íris
+  não repintam o rosto.
+- **D-035** A cor escolhida da base pinta caminhos, praça e lotes; o gramado continua verde.
+- **D-036** Enfeites do quintal em 3, 6, 10, 14 e 18 níveis somados: só visual, sem bônus, para não mexer no
+  equilíbrio.
+- **D-037** Itens pagos nunca são sorteio e não vendem gemas (gemas abrem ovos).
+- **D-038** Produto pago só é confirmado ao Roblox depois de o progresso ser gravado; o número da compra fica
+  no perfil para não entregar duas vezes.
+- **D-039** Quem comprou qualquer coisa não entra no ranking de tempo.
+- **D-040** (pedido do dono) Piscinas de 1 mil a 1 milhão e além (substitui D-015 e D-020). No máximo 20 mil
+  bolinhas desenhadas; nas maiores cada uma vale várias.
+- **D-041** Coletor cresce em ritmo composto (até milhares por vez), mochila até milhões, valor do item só +5%
+  por fase e construções mais caras. Na simulação: 1ª piscina ~2 min, 8ª ~10 min, base completa ~1h20.

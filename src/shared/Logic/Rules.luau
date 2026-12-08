@@ -1,0 +1,10 @@
+--!strict
+-- Atalho para o jogo: GameRules já ligado à config real. (Os testes montam o seu próprio.)
+
+local Game = require(script.Parent.Parent.Config.Game)
+local GameRules = require(script.Parent.GameRules)
+local PoolRules = require(script.Parent.PoolRules)
+local PetRules = require(script.Parent.PetRules)
+local MetaRules = require(script.Parent.MetaRules)
+
+return GameRules.new(Game, PoolRules, PetRules, MetaRules)

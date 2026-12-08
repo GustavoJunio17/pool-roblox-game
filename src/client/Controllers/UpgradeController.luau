@@ -1,0 +1,98 @@
+--!strict
+-- Janela de melhorias e rebirth.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Game = require(ReplicatedStorage.Shared.Config.Game)
+local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Format = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local UI = require(script.Parent.Parent.Lib.UI)
+
+local UpgradeController = {}
+
+local C = UI.Colors
+local ICONS: { [string]: string } = { Collector = "🌀", Backpack = "🎒", Range = "🎯", Speed = "👟" }
+local TINTS: { [string]: Color3 } = { Collector = C.aqua, Backpack = C.orange, Range = C.pink, Speed = C.blue }
+
+type Row = { name: TextLabel, effect: TextLabel, buy: TextButton }
+
+function UpgradeController.Start()
+	local count = #Game.Upgrades
+	local window = UI.modal("Upgrades", "⬆ Melhorias", 500, 76 + count * 78 + 72, C.green)
+	local notify = UI.menuButton(1, "⬆", "Melhorar", C.green, window.toggle)
+	local body = window.body
+
+	local rows: { [string]: Row } = {}
+	for i, def in Game.Upgrades do
+		local row = UI.frame(body, UDim2.new(1, 0, 0, 70), UDim2.fromOffset(0, (i - 1) * 78), C.card, 14)
+		local badge = UI.frame(row, UDim2.fromOffset(54, 54), UDim2.fromOffset(8, 8), TINTS[def.Id] or C.blue, 14)
+		UI.shade(badge)
+		UI.stroke(badge, C.ink, 2)
+		UI.label(badge, UDim2.fromScale(1, 1), UDim2.new(), 30).Text = ICONS[def.Id] or "★"
+		local name = UI.label(row, UDim2.new(1, -210, 0, 24), UDim2.fromOffset(74, 12), 19, C.ink, UI.Title)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local effect = UI.label(row, UDim2.new(1, -210, 0, 20), UDim2.fromOffset(74, 39), 13, C.muted)
+		effect.TextXAlignment = Enum.TextXAlignment.Left
+		local buy = UI.button(row, UDim2.fromOffset(116, 46), UDim2.new(1, -126, 0, 12), C.gray, function()
+			Net.FireServer("BuyUpgrade", def.Id)
+		end)
+		rows[def.Id] = { name = name, effect = effect, buy = buy }
+	end
+
+	local state: any = nil
+	local confirming = false
+	local rebirth: TextButton
+	local function renderRebirth()
+		if not state then
+			return
+		end
+		local needed = Rules.rebirthPhase(state.rebirths)
+		local ready = state.phase >= needed
+		rebirth.BackgroundColor3 = if ready then C.purple else C.gray
+		if not ready then
+			rebirth.Text = string.format("🔒 Rebirth libera na fase %d", needed)
+		elseif confirming then
+			rebirth.Text = "Zera moedas e melhorias. Toque de novo!"
+		else
+			rebirth.Text = string.format("✨ REBIRTH  (+%d%% moedas para sempre)", Game.Rebirth.ValueBonus * 100)
+		end
+	end
+	rebirth = UI.button(body, UDim2.new(1, 0, 0, 56), UDim2.new(0, 0, 1, -58), C.gray, function()
+		if not state or state.phase < Rules.rebirthPhase(state.rebirths) then
+			return
+		end
+		if confirming then
+			confirming = false
+			Net.FireServer("Rebirth")
+		else
+			confirming = true
+			task.delay(3, function()
+				confirming = false
+				renderRebirth()
+			end)
+		end
+		renderRebirth()
+	end)
+
+	Net.OnClientEvent("State", function(s: any)
+		state = s
+		local affordable = false
+		for _, def in Game.Upgrades do
+			local level = s.upgrades[def.Id] or 0
+			local cost = Rules.upgradeCost(def.Id, level)
+			local row = rows[def.Id]
+			local stat = s.stats[def.Id]
+			row.name.Text = string.format("%s · Nv %d", def.Name, level)
+			row.effect.Text = string.format("%g %s", math.floor(stat * 10) / 10, def.Description)
+			row.buy.Text = if cost then "$ " .. Format.compact(cost) else "MÁX"
+			local can = cost ~= nil and s.coins >= cost
+			row.buy.BackgroundColor3 = if can then C.green else C.gray
+			affordable = affordable or can
+		end
+		notify(affordable)
+		renderRebirth()
+	end)
+end
+
+return UpgradeController
