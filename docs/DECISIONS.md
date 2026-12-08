@@ -71,3 +71,15 @@
 - **D-046** Loja com passe Colecionador (179 Robux: +1 pedestal, +10% de drop de estátua) e produto
   Estátua Lendária do Coletor (299 Robux: 1 estátua garantida, não é sorteio). Sons novos reutilizam IDs
   de áudio já usados no projeto; Suction e StatueDrop têm TODO para trocar pelo ID público definitivo.
+- **D-047** (v0.15.1) Fim do Anel: 6 formatos (Quadrada, Redonda, Retangular, Cruz, Losango, L); fases 1-2
+  sempre Quadrada (a primeira piscina é um quadrado aberto, sem ilha no meio; o centro (0,0) é ativo) e
+  a partir da fase 3 o hash Knuth sorteia sobre 6 (3..8 = Cruz, Losango, L, Quadrada, Redonda,
+  Retangular, repetindo; cada rebirth desloca 4 casas). Save antigo com Anel cai em Quadrada. Grade
+  28 (fases 1-3) / 32 (4-6) / 36 (7+); Cells máximo 36 (57,6 studs). Tamanhos novos (atualiza D-040):
+  8 mil, 20 mil, 30 mil, 50 mil, 120 mil, 250 mil, 500 mil, 1 milhão, 2 milhões, segue 1-2-5.
+  Coletor base 6 (era 1; Growth 1.07, Step 1) e Mochila base 150 (era 25; Growth 1.35) para compensar
+  o poço fundo. Bolinhas menores no desenho (DIAMETER 1.2 -> 1.1, shift do slot 0.25 -> 0.12, jitter
+  ±0.08, filler Lerp 0.35 -> 0.2). Espaçamento entre terrenos 80 (era 72) e distância à fileira 56
+  (era 52). Ritmo medido, igual ao da v0.15.0: fase 1 em 2,4 min, fases 2-4 em 2,4 / 2,5 / 3,3 min,
+  rebirth 1 aos ~10 min (10,7 na sim de economia, 9,0 na de progresso); em 180 min: 5 rebirths, 539
+  gemas, 53 ovos, 22 estátuas. Profundidade da fase 1: 8000 itens / 784 células = 11 camadas = 14,85 studs.

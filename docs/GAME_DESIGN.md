@@ -1,7 +1,7 @@
 # Game Design
 
 ## Loop
-Entrar na própria piscina → coleta automática ao redor (começa em 1 bolinha por vez) → mochila enche → ir à área de venda → comprar
+Entrar na própria piscina → coleta automática ao redor (começa em 6 bolinhas por vez) → mochila enche → ir à área de venda → comprar
 upgrades → limpar a piscina (bônus, próxima fase) → rebirth.
 
 ## Competição
@@ -15,11 +15,13 @@ Cada jogador tem a sua piscina, lado a lado (decisão do dono do projeto). Dispu
 - **Ranking global** em três placares no corredor: mais coletados, mais rebirths, fase 1 mais rápida.
 
 ## Fases e conteúdo
-Itens por fase: 1 mil, 5 mil, 10 mil, 20 mil, 50 mil, 100 mil, 200 mil, 500 mil, 1 milhão e segue 1-2-5; cada
+Itens por fase: 8 mil, 20 mil, 30 mil, 50 mil, 120 mil, 250 mil, 500 mil, 1 milhão, 2 milhões e segue 1-2-5; cada
 item vale +5% por fase. A contagem é sempre real: 1 item coletado é 1 item na mochila e na venda, sem
-multiplicador escondido. Cada fase sorteia um formato (Quadrada, Redonda, Retangular, Cruz, Losango, Anel
-ou L), de forma determinística pela fase e pelos rebirths, e a grade cresce com o tier (20 nas fases 1-3,
-24 nas 4-6, 28 nas 7+). O poço é fundo e o nível desce conforme se retira; há escadas nos meios das bordas
+multiplicador escondido. Cada fase tem um formato (Quadrada, Redonda, Retangular, Cruz, Losango ou L),
+determinístico pela fase e pelos rebirths: fases 1-2 são sempre Quadrada (quadrado aberto, sem ilha no
+meio) e a partir da fase 3 o hash sorteia entre os 6 (3..8 = Cruz, Losango, L, Quadrada, Redonda,
+Retangular, repetindo). A grade cresce com o tier (28 nas fases 1-3, 32 nas 4-6, 36 nas 7+; no máximo
+57,6 x 57,6 studs). O poço é fundo e o nível desce conforme se retira; há escadas nos meios das bordas
 ativas e o botão Subir no fundo. Na tela, desenhar 1 milhão de bolinhas é impossível, então o cliente só
 desenha as camadas do topo e o nível visual desce proporcionalmente ao que falta — o HUD e a economia usam
 a contagem real. Temas em ciclo: bolinhas, doces, frutas, gelo, ouro, cristais, planetas.
@@ -40,8 +42,8 @@ coletam sozinhos e/ou aumentam a venda. Gemas e pets não zeram no rebirth.
 ## Upgrades
 | Upgrade | Efeito |
 |---|---|
-| Coletor | quantas pega por vez (1 no início, +1 por nível; uma pegada a cada 0,25 s) |
-| Mochila | capacidade até vender |
+| Coletor | quantas pega por vez (6 no início; +1 por nível e +7% composto; uma pegada a cada 0,25 s) |
+| Mochila | capacidade até vender (150 no início) |
 | Alcance | raio de coleta |
 | Tênis | velocidade |
 
@@ -49,8 +51,11 @@ coletam sozinhos e/ou aumentam a venda. Gemas e pets não zeram no rebirth.
 Exige fase 5 (+2 a cada rebirth). Zera moedas, upgrades e fase. Dá +50% de moedas e +25% de coleta.
 
 ## Ritmo (simulação de jogador ativo, não validado com pessoas)
-Fase 1 em ~8 min; primeiro rebirth em ~21 min. A simulação não conta o tempo de subir
-do poço, então o real deve ser mais lento. Medalha de ouro (5 min) é meta para depois dos upgrades.
+Fase 1 em ~2,4 min; fases 2-4 em 2,4 / 2,5 / 3,3 min; primeiro rebirth em ~10 min (10,7 min na
+simulação de economia, 9,0 min na de progresso). Em 180 min de jogo ativo: 5 rebirths, 539 gemas,
+53 ovos, 22 estátuas. A simulação não conta o tempo de subir do poço, então o real deve ser mais
+lento. Medalha de ouro (5 min) é folgada na 1ª piscina (2,4 min na simulação) e passa a valer
+mesmo nas fases seguintes.
 
 ## Loja (Robux, compra única)
 | Passe | Efeito |
@@ -70,8 +75,9 @@ ovo, gema nem sorteio pago.
   vezes, um peixe congelado; moedas, barras e pepitas; cristais com ponta; Terra, Saturno, Lua e gigante gasoso.
 - Gemas lapidadas, baú com tampa e ferragens, e cada pet com o formato do seu bicho.
 
-## Poço e escorrimento (v0.8.0)
-Poço de 32 x 32 studs: ~34 de fundo na fase 1 e ~77 na maior. O sugador abre uma cratera e os itens em volta
+## Poço e escorrimento (v0.8.0; grade e profundidade atualizadas na v0.15.1)
+Poço de 44,8 x 44,8 studs na fase 1 (grade 28 x 1,6): ~15 de fundo na fase 1 (8000 itens / 784
+células = 11 camadas) e até 80 nas maiores (teto do tier). O sugador abre uma cratera e os itens em volta
 escorrem para dentro, cada tema do seu jeito: bolinhas e frutas quase líquidas; planetas caem devagar, com
 pulos altos; doces e ouro aguentam um degrau maior; gelo desliza em blocos; cristais quase não cedem. Quem
 anda no meio empurra os itens. No fundo aparece o botão **Subir** (as escadas continuam).

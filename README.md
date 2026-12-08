@@ -1,9 +1,9 @@
 # Pool
 
-Tycoon competitivo para Roblox: cada jogador tem um poço que começa com 1.000 bolinhas e cresce a cada fase (5 mil, 10 mil, 20 mil, 50 mil... 1 milhão). Colete, encha a
+Tycoon competitivo para Roblox: cada jogador tem um poço que começa com 8.000 bolinhas e cresce a cada fase (20 mil, 30 mil, 50 mil, 120 mil... 2 milhões). Colete, encha a
 mochila, venda, melhore, limpe a piscina para passar de fase e faça rebirth. Até 8 piscinas por servidor.
 
-**Status**: v0.15.0 (jogo publicado; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). A Base foi trocada pelo Jardim das Estátuas, as piscinas têm 7 formatos com contagem real de bolinhas, e o sugador ganhou efeitos e som de sucção. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 100 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
+**Status**: v0.15.1 (jogo publicado; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). A Base foi trocada pelo Jardim das Estátuas, as piscinas têm 6 formatos (a 1ª é sempre Quadrada, sem ilha no meio) com contagem real de bolinhas, e o sugador ganhou efeitos e som de sucção. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 100 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
 
 ## Abrir no Studio
 1. Abra `dist/Pool.rbxl` (duplo clique).

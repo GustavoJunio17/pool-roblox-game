@@ -11,3 +11,4 @@
 | 7 | Monetização: 3 passes | feito no código; falta criar os passes, ver a loja na tela e testar a compra |
 | 8 | Balanceamento, desempenho no celular e publicação | preços ajustados por simulação e menu adaptado ao celular; falta testar no celular, com 2+ jogadores e publicar |
 | 9 | v0.15.0: estátuas no lugar da base, formatos de piscina, contagem real, sugador/efeitos/sons e loja com Colecionador | feito no código (100 testes puros, 0 falhas); falta validar no Studio: jardim, formatos e escadas, efeitos e sons, compra real |
+| 10 | v0.15.1: fim do Anel (6 formatos, fases 1-2 Quadrada), grade 28/32/36, tamanhos 8 mil a 2 milhões, Coletor 6 / Mochila 150, bolinhas menores, terrenos maiores | feito no código (100 testes puros, 0 falhas); falta validar no Studio: fase 1 quadrada, profundidade ~15 studs, FPS com grade 36, palmeira/guarda-sol e boia/palmeira |

@@ -122,8 +122,8 @@ Os checklists de Base das versões antigas (v0.10.0 a v0.12.0) não valem mais: 
 - [ ] Jardim das Estátuas: pedestais e portal no lugar certo, sem prender o jogador; nome no letreiro legível
 - [ ] Janela de estátuas: inventário, pedestais e fundir; drop ao limpar mostra o cartão e o brilho da raridade
 - [ ] Estátua no pedestal muda o buff na tela (coleta, venda, mochila); tirar do pedestal tira o buff
-- [ ] Formatos: andar, descer e subir (escada do meio da borda e botão Subir) em Quadrada, Redonda, Retangular, Cruz, Losango, Anel e L; nenhuma parede atravessa célula ativa
-- [ ] Fase 1 (Anel): o jogador entende que precisa ir até a borda; se frustrar, forçar Quadrada na fase 1
+- [ ] Formatos: andar, descer e subir (escada do meio da borda e botão Subir) em Quadrada, Redonda, Retangular, Cruz, Losango e L; nenhuma parede atravessa célula ativa
+- [ ] Fase 1 (Quadrada cheia): o centro é ativo, sem ilha de grama; o jogador coleta do meio da piscina
 - [ ] Contagem real: mochila e venda batem com os itens coletados; nas fases grandes a bolinha some mais devagar que o número desce, sem erro na conta
 - [ ] Sugador: bocal pulsa, redemoinho e fluxo na mangueira acompanham a coleta; som de sucção sobe e desce com a taxa e some ao parar
 - [ ] Bursts e sons de limpar, estátua, fusão e medalha; nada disso estoura o volume
@@ -131,3 +131,15 @@ Os checklists de Base das versões antigas (v0.10.0 a v0.12.0) não valem mais: 
 - [ ] 8 jogadores: cada um no seu terreno; sair e entrar rápido não expulsa nem rouba terreno
 - [ ] Loja com as 4 abas; com os IDs: passe Colecionador dá o 7º pedestal e o produto entrega a Estátua Lendária do Coletor uma vez só
 - [ ] Publicado: sair e entrar mantém estátuas, pedestais e formato da fase
+
+## v0.15.1 (testes puros: 100, 0 falhas; o resto só dá para validar no Studio)
+- [ ] Fase 1 quadrada cheia, sem ilha de grama: o jogador nasce, anda até o meio e coleta; print da fase 1
+- [ ] Profundidade da fase 1 ~15 studs: dá para ver o fundo e sair pelas escadas sem travar
+- [ ] Bolinhas sem sobrepor a borda: nas 6 formas, nenhuma bolinha atravessa a parede nem flutua fora do poço
+- [ ] FPS com grade 36 (fases 7+): piscina cheia, 8 jogadores sugando juntos se possível
+- [ ] Escadas: subir e descer em cada formato; botão Subir aparece no fundo e deixa na entrada
+- [ ] Venda: mochila (150 no início) enche, vende na área verde e o valor bate com o coletado
+- [ ] Jardim das estátuas com terreno maior: pedestais e portal no lugar certo, sem prender o jogador
+- [ ] Palmeira do vizinho x guarda-sol próprio: tronco a ~5 studs do mastro — conferir se roça ou atravessa
+- [ ] Boia x palmeira vizinha: folga de ~0,4 studs em z — conferir se encosta
+- [ ] Save antigo com Anel (se houver): entra sem erro e a piscina vira Quadrada

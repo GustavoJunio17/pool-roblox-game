@@ -5,9 +5,9 @@ Servidor autoritativo: o cliente só envia intenções (`BuyUpgrade`, `Rebirth`,
 ## Bolinhas e poço
 A piscina é uma grade de **contagens** (`Logic/PoolRules`): cada coluna sabe quantas bolinhas tem, e a
 contagem é real — 1 item é 1 item, sem multiplicador na economia. O formato da grade vem de
-`Logic/PoolShapes` (Quadrada, Redonda, Retangular, Cruz, Losango, Anel ou L; determinístico por fase e
-rebirths) e só as células ativas da máscara guardam itens; a grade é 20 nas fases 1-3, 24 nas 4-6 e 28 nas
-7+. O servidor tira em cone (`collect`) e escorre o que ficou alto (`settle`), mandando em `PoolFlow` quem
+`Logic/PoolShapes` (Quadrada, Redonda, Retangular, Cruz, Losango ou L; determinístico por fase e
+rebirths) e só as células ativas da máscara guardam itens; a grade é 28 nas fases 1-3, 32 nas 4-6 e 36 nas
+7+ (no máximo 57,6 x 57,6 studs). O servidor tira em cone (`collect`) e escorre o que ficou alto (`settle`), mandando em `PoolFlow` quem
 foi para onde; o cliente anima a própria peça rolando. O cliente cria Parts apenas para as bolinhas
 **visíveis** da própria piscina (6 camadas do topo, 4 no celular, e as laterais expostas), com um
 enchimento escuro por coluna abaixo delas, e um apoio invisível por coluna faz o jogador afundar junto com
@@ -31,8 +31,8 @@ Cliente→servidor passa por limite de taxa e validação. Servidor→cliente: `
 `PoolDelta` (só células alteradas), `Pools` (resumo de todos, 1x/s), `Notice`.
 
 ## Dados
-DataStore com lock de sessão. Salva progresso e as contagens da piscina (400 nas fases 1-3, 576 nas 4-6,
-784 nas 7+). Save v2: estátuas e pedestais no lugar da base; saves v1 com campos da base são lidos e os
+DataStore com lock de sessão. Salva progresso e as contagens da piscina (784 nas fases 1-3, 1024 nas 4-6,
+1296 nas 7+). Save v2: estátuas e pedestais no lugar da base; saves v1 com campos da base são lidos e os
 campos ignorados. Reaproveitado do Core Heist.
 
 ## Passes
@@ -70,7 +70,7 @@ só então confirma. A regra de entrega (`GameRules.grantProduct`) é pura e tes
 - A Base foi removida: `Logic/StatueRules` (puro, inventário por chave `"Id:Raridade:Grau"`, drop, fusão,
   buffs com teto) substitui as regras da base; `StatueService` + `server/Lib/StatueGarden` desenham o
   jardim e os pedestais; `StatueController` é a janela (Inventário / Pedestais / Fundir).
-- `Logic/PoolShapes` (puro) define os 7 formatos e o tamanho da grade por tier; `PlotService.SetPool`
+- `Logic/PoolShapes` (puro) define os formatos e o tamanho da grade por tier; `PlotService.SetPool`
   reconstrói o buraco por fase.
 - `Logic/Plots` (puro) aloca os 8 terrenos: primeiro livre, idempotente, e a liberação só limpa o terreno
   se ele ainda for do jogador que saiu.
@@ -79,3 +79,11 @@ só então confirma. A regra de entrega (`GameRules.grantProduct`) é pura e tes
   `burstClear`, `burstStatue`, `burstFuse`, `burstMedal` e `burstRare`, ligados aos `Notice` do servidor.
 - Loja: `ShopController` com abas Passes / Produtos / Impulsos / Visuais; `grantProduct` entrega
   estátua garantida (`product.Statue`) e guarda em `pendingStatues` se o `StatueRules` não estiver ligado.
+
+## v0.15.1
+- Fim do Anel: 6 formatos; fases 1-2 sempre Quadrada; grade 28/32/36, `Pool.Cells` máximo 36
+  (57,6 studs). Save antigo com Anel cai em Quadrada (`PoolShapes.checkShape`).
+- Tamanhos novos (`Pool.Sizes`): 8 mil a 2 milhões, segue 1-2-5. Coletor base 6 e Mochila base 150.
+- Terrenos maiores: `World.PlotSpacingX` 80 (era 72), `World.RowDistance` 56 (era 52); o jardim das
+  estátuas ganhou terreno junto (fica atrás da piscina, dentro do lote).
+- Bolinhas menores no desenho (`PoolController`: DIAMETER 1.1, shift do slot 0.12, jitter ±0.08).
