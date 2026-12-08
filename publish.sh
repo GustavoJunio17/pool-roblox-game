@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica o Pool no Roblox pelo Linux, sem o Roblox Studio.
+# Publica o Pool Cleaning Tycoon no Roblox pelo Linux, sem o Roblox Studio.
 # Usa a API Open Cloud (Assets API) oficial do Roblox.
 #
 # Uso:
@@ -11,7 +11,7 @@
 #
 # Antes, na primeira vez, crie a chave em https://create.roblox.com/dashboard/credentials :
 #   - crie na SUA conta de usuario (chave de grupo nao recebe permissao de publicar)
-#   - Access Permissions > universe > o jogo Pool > operacao publish (universe:publish)
+#   - Access Permissions > universe > o jogo Pool Cleaning Tycoon > operacao publish (universe:publish)
 #   - para --saved, basta universe-places > write (universe-places:write)
 #   - coloque o IP da sua maquina na lista de IPs permitidos da chave
 # A API nao muda as configuracoes do jogo: API Services e maximo de 8 jogadores

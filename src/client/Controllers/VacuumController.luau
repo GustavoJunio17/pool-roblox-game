@@ -231,7 +231,8 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 	local shake = if active then Vector3.new(math.noise(now * 25, 0), math.noise(0, now * 25), 0) * 0.12 else Vector3.zero
 	local pose = CFrame.lookAt(grip + shake, aim)
 	-- pulso do bocal enquanto suga: cresce com a taxa e volta ao tamanho normal parado
-	local pulse = if active then 1 + (math.sin(now * 12) * 0.05 + 0.04) * rate else 1
+	-- (amplitude e frequência maiores que o original, para a sucção "respirar" na tela)
+	local pulse = if active then 1 + (math.sin(now * 16) * 0.09 + 0.06) * rate else 1
 	local glow = if active then 0.15 + 0.35 * rate else 0
 	for _, piece in rig.nozzle do
 		piece.part.Size = piece.size * pulse
@@ -295,11 +296,11 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 		end
 	end
 
-	-- redemoinho de ar convergindo para a boca: mais riscos, mais rápidos e mais
-	-- fechados/opacos conforme a taxa; no celular e de longe, menos riscos
+	-- redemoinho de ar convergindo para a boca: mais riscos, mais rápidos, mais
+	-- fechados e mais opacos conforme a taxa; no celular e de longe, menos riscos
 	local streakCount = if active then math.floor(#rig.streaks * detail * (0.45 + 0.55 * rate)) else 0
 	local streakSpeed = 2.4 + 3.2 * rate
-	local streakRadius = 1.7 * (0.8 + 0.4 * rate)
+	local streakRadius = 1.7 * (1.1 - 0.4 * rate)
 	for i, streak in rig.streaks do
 		if i <= streakCount then
 			local t = (now * streakSpeed + i / STREAKS) % 1
@@ -308,7 +309,7 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 			local offset = Vector3.new(math.cos(angle) * radius, math.sin(angle) * radius, -(1 - t) * 3.4)
 			local position = rig.mouth:PointToWorldSpace(offset)
 			streak.CFrame = CFrame.lookAt(position, rig.mouth.Position)
-			streak.Transparency = (0.9 - 0.3 * rate) - t * 0.45
+			streak.Transparency = (0.75 - 0.3 * rate) - t * 0.4
 		else
 			streak.Transparency = 1
 		end

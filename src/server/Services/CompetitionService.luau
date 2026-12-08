@@ -45,6 +45,7 @@ function CompetitionService.ReportClear(player: Player, clear: GameRules.Clear)
 	end
 	if clear.medal then
 		Net.FireAll("Notice", "Medal", {
+			userId = player.UserId,
 			name = player.DisplayName,
 			phase = clear.phase,
 			time = clear.time,

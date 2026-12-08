@@ -1,5 +1,9 @@
 # Game Design
 
+Jogo: **Pool Cleaning Tycoon** (v0.16.0; antes só "Pool" — ver D-048). Tycoon de limpar piscina
+com sugador: cada jogador tem a sua piscina, coleta bolinhas, vende, compra upgrades, limpa a
+piscina para passar de fase, faz rebirth e coleciona estátuas no jardim.
+
 ## Loop
 Entrar na própria piscina → coleta automática ao redor (começa em 6 bolinhas por vez) → mochila enche → ir à área de venda → comprar
 upgrades → limpar a piscina (bônus, próxima fase) → rebirth.

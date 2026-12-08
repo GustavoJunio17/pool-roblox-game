@@ -35,6 +35,7 @@ function MissionController.Start()
 		UI.label(box, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 42), 16, C.ink, UI.Title).Text = tostring(gems)
 	end
 	local claimDaily = UI.button(daily, UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 110), C.green, function()
+		UI.pulse(daily)
 		Net.FireServer("ClaimDaily")
 	end)
 
@@ -45,6 +46,7 @@ function MissionController.Start()
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		local bar = UI.bar(row, UDim2.new(1, -156, 0, 22), UDim2.fromOffset(12, 40), C.pink)
 		local claim = UI.button(row, UDim2.fromOffset(118, 46), UDim2.new(1, -128, 0, 13), C.gray, function()
+			UI.pulse(row)
 			Net.FireServer("ClaimMission", i)
 		end)
 		rows[i] = { name = name, bar = bar, claim = claim }

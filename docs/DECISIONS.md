@@ -83,3 +83,18 @@
   (era 52). Ritmo medido, igual ao da v0.15.0: fase 1 em 2,4 min, fases 2-4 em 2,4 / 2,5 / 3,3 min,
   rebirth 1 aos ~10 min (10,7 na sim de economia, 9,0 na de progresso); em 180 min: 5 rebirths, 539
   gemas, 53 ovos, 22 estátuas. Profundidade da fase 1: 8000 itens / 784 células = 11 camadas = 14,85 studs.
+
+- **D-048** (v0.16.0) Novo nome: **Pool Cleaning Tycoon** (antes só "Pool"). "Pool" sozinho é
+  genérico e some na busca da loja; o nome novo junta os três termos que o jogador procura —
+  "Pool" + "Cleaning" (o verbo do jogo: limpar a piscina com o sugador) + "Tycoon" (o gênero:
+  upgrades, fases, rebirth). "Crystal Pool" e "Splash Pool" descrevem cenário, não o jogo, e
+  "Aqua Clean" perde o termo "Pool" na busca. Aplicado em `Meta.Name`, na tela de carregamento,
+  na placa do portão, em `default.project.json`, no README e nos docs. NÃO muda: o DataStore
+  (`StoreName = "PoolTycoon_v2"`, mudar quebra saves), os leaderboards `PoolTop_*_v1`, os
+  identificadores de código (`PoolRules`, `PoolController` etc.) nem o arquivo `dist/Pool.rbxl`.
+  O nome público da experiência só muda no Creator Dashboard (Basic Info > Name) — o código não
+  muda o nome da loja. Tela de carregamento refeita junto: título em duas linhas ("POOL
+  CLEANING" / "TYCOON"), bolhas de água sobre as bolinhas, 10 dicas (estátuas, rebirth, sugador,
+  pets), progresso honesto (barra vai a 85% no tempo mínimo e rasteja até 92% esperando o perfil,
+  nunca finge 100%) e status por etapa ("Carregando o jogo..." / "Carregando seu progresso..."),
+  com aviso de conexão lenta e dica de reentrar se passar dos 25 s de timeout.

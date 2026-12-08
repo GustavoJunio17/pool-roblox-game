@@ -43,6 +43,7 @@ local function boostsPage(page: Frame)
 		description.Text = string.format("%s por %d min", boost.Description, boost.Seconds // 60)
 		timers[boost.Id] = UI.label(card, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 76), 14, C.purple, UI.Title)
 		local buy = UI.button(card, UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -48), C.green, function()
+			UI.pulse(card)
 			Net.FireServer("BuyBoost", boost.Id)
 		end)
 		buy.Text = "💎 " .. boost.Gems

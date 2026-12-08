@@ -62,6 +62,7 @@ function CompetitionController.Start()
 		newsId += 1
 		local id = newsId
 		news.Text = message
+		UI.pulse(news)
 		task.delay(6, function()
 			if id == newsId then
 				news.Text = ""
@@ -86,6 +87,8 @@ function CompetitionController.Start()
 		end
 	end)
 
+	-- só a virada de evento vira anúncio: o servidor manda "Event" a cada segundo
+	local wasRunning: boolean? = nil
 	Net.OnClientEvent("Event", function(data: any)
 		local definition: any = nil
 		for _, e in Game.Competition.Events do
@@ -95,6 +98,17 @@ function CompetitionController.Start()
 		end
 		if not definition then
 			return
+		end
+		if wasRunning == nil then
+			wasRunning = data.running == true
+		elseif (data.running == true) ~= wasRunning then
+			wasRunning = data.running == true
+			if wasRunning then
+				announce("Evento começou: " .. definition.Name .. "!")
+				UI.pulse(panel)
+			else
+				announce("Evento terminou!")
+			end
 		end
 		local left = CompetitionRules.clock(data.remaining)
 		if data.running then

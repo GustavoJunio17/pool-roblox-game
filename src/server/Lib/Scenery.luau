@@ -485,7 +485,7 @@ local function gate(parent: Instance, x: number)
 		oval(parent, Vector3.one * 3.4, CFrame.new(x, 21, side * 14), YELLOW)
 	end
 	local board = block(parent, Vector3.new(30, 6, 1), CFrame.new(x, 18, 0) * CFrame.Angles(0, math.rad(90), 0), DARK)
-	surfaceText(board, "POOL", YELLOW)
+	surfaceText(board, "POOL CLEANING TYCOON", YELLOW)
 	for i = 0, 12 do
 		oval(parent, Vector3.one * 2.2, CFrame.new(x, 22 + math.sin(i / 12 * math.pi) * 2.5, -12 + i * 2), PARTY[i % #PARTY + 1])
 	end

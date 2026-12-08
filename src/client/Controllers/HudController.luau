@@ -167,6 +167,18 @@ function HudController.Start()
 		StatueFused = function(v)
 			return string.format("Fusão! %s %s", v.id, v.rarity)
 		end,
+		StatuePlaced = function()
+			return "Estátua colocada no pedestal! 🗿"
+		end,
+		StatueTaken = function()
+			return "Estátua guardada no inventário"
+		end,
+		Cosmetic = function()
+			return "Visual trocado!"
+		end,
+		Team = function()
+			return "Time de pets atualizado! 🐾"
+		end,
 		Boost = function(v)
 			return v .. " ativado!"
 		end,

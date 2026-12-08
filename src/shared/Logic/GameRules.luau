@@ -42,7 +42,6 @@ export type State = {
 	passes: { [string]: boolean }, -- vem do Roblox a cada entrada; não é salvo
 	paid: boolean, -- já comprou produto com Robux (não concorre no ranking de tempo)
 	receipts: { string }, -- compras já entregues, para nunca entregar duas vezes
-	statues: any, -- StatueRules.Inventory: estátuas (inventário "Id:Raridade:Grau" -> quantidade)
 	pendingStatues: { any }, -- estátuas de compras pagas sem StatueRules ligado; entregar depois
 	music: number, -- volumes de 0 a 10
 	sfx: number,

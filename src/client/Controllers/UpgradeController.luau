@@ -35,6 +35,7 @@ function UpgradeController.Start()
 		local effect = UI.label(row, UDim2.new(1, -210, 0, 20), UDim2.fromOffset(74, 39), 13, C.muted)
 		effect.TextXAlignment = Enum.TextXAlignment.Left
 		local buy = UI.button(row, UDim2.fromOffset(116, 46), UDim2.new(1, -126, 0, 12), C.gray, function()
+			UI.pulse(row)
 			Net.FireServer("BuyUpgrade", def.Id)
 		end)
 		rows[def.Id] = { name = name, effect = effect, buy = buy }

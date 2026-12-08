@@ -3,6 +3,8 @@
 -- com as estátuas do dono. `at(u, v)` devolve o chão do ponto do jardim, com o +Z apontando
 -- para a piscina (u = de lado, v = para o fundo). Só desenha; as regras ficam no GameService.
 
+local TweenService = game:GetService("TweenService")
+
 local StatueGarden = {}
 
 local WHITE = Color3.fromRGB(245, 247, 250)
@@ -322,6 +324,40 @@ function StatueGarden.build(parent: Instance, at: At, width: number, depth: numb
 end
 
 -- Redesenha só os pedestais que mudaram. `slots` = quantos pedestais estão liberados.
+-- Estátua nova nasce pequena e cresce no pedestal (Back); a que sai encolhe e some.
+-- O tween é no servidor mas não trava nada: é só visual, um tween por peça.
+local function popIn(model: Model)
+	local parts: { { part: BasePart, size: Vector3 } } = {}
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			table.insert(parts, { part = descendant, size = descendant.Size })
+			descendant.Size = descendant.Size * 0.05
+		end
+	end
+	for _, entry in parts do
+		TweenService:Create(entry.part, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Size = entry.size }):Play()
+	end
+end
+
+local function popOut(model: Model)
+	-- renomeia para o próximo update não confundir a estátua que sai com a nova
+	model.Name = "StatueLeaving"
+	local parts: { { part: BasePart, size: Vector3 } } = {}
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			table.insert(parts, { part = descendant, size = descendant.Size })
+		end
+	end
+	for _, entry in parts do
+		TweenService:Create(entry.part, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Size = entry.size * 0.05 }):Play()
+	end
+	task.delay(0.25, function()
+		model:Destroy()
+	end)
+end
+
 function StatueGarden.update(garden: Garden, pedestals: { string }, slots: number)
 	for i, pedestal in garden.pedestals do
 		local key = if i <= slots then pedestals[i] or "" else ""
@@ -329,13 +365,14 @@ function StatueGarden.update(garden: Garden, pedestals: { string }, slots: numbe
 			garden.shown[i] = key
 			local old = pedestal.model:FindFirstChild("Statue")
 			if old then
-				old:Destroy()
+				popOut(old :: Model)
 			end
 			if key ~= "" then
 				local model = Instance.new("Model")
 				model.Name = "Statue"
 				model.Parent = pedestal.model
 				figure(model, key, pedestal.cf)
+				popIn(model)
 			end
 		end
 	end

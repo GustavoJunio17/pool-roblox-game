@@ -1,9 +1,16 @@
-# Pool
+# Pool Cleaning Tycoon
 
 Tycoon competitivo para Roblox: cada jogador tem um poço que começa com 8.000 bolinhas e cresce a cada fase (20 mil, 30 mil, 50 mil, 120 mil... 2 milhões). Colete, encha a
 mochila, venda, melhore, limpe a piscina para passar de fase e faça rebirth. Até 8 piscinas por servidor.
 
-**Status**: v0.15.2 (jogo publicado; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). A Base foi trocada pelo Jardim das Estátuas, as piscinas têm 6 formatos (a 1ª é sempre Quadrada, sem ilha no meio) com contagem real de bolinhas, e o sugador ganhou efeitos e som de aspirador que liga ao chegar perto das bolinhas. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 102 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
+**Status**: v0.16.0 (jogo publicado; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). Novo nome (antes só "Pool"), tela de carregamento refeita com o nome novo, estágios honestos de progresso e dicas de estátuas, rebirth e sugador. A Base foi trocada pelo Jardim das Estátuas, as piscinas têm 6 formatos (a 1ª é sempre Quadrada, sem ilha no meio) com contagem real de bolinhas, e o sugador ganhou efeitos e som de aspirador que liga ao chegar perto das bolinhas. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 102 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
+
+> O nome público da experiência na loja do Roblox só muda no Creator Dashboard (Basic Info > Name) — renomear o código não muda o nome da loja. Depois de publicar a v0.16.0, troque o nome lá para **Pool Cleaning Tycoon** (detalhes em `docs/PUBLICAR.md`).
+
+## Novidades na v0.16.0
+- **Novo nome: Pool Cleaning Tycoon** — "Pool" sozinho sumia na busca; o nome novo diz o jogo (limpar piscina) e o gênero (tycoon). Ver D-048 em `docs/DECISIONS.md`.
+- **Tela de carregamento refeita** — título novo em duas linhas, bolhas de água, dicas sobre estátuas, rebirth, sugador e pets, e progresso honesto: a barra nunca finge 100% antes do perfil carregar, o status diz a etapa ("Carregando o jogo..." / "Carregando seu progresso...") e, se a conexão estiver lenta, avisa antes de entrar.
+- **Revisão completa** do jogo (auditoria de código e gameplay) — sem mudança de economia, contadores, IDs ou sons.
 
 ## Abrir no Studio
 1. Abra `dist/Pool.rbxl` (duplo clique).

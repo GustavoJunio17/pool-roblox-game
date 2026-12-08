@@ -18,7 +18,7 @@ export ROBLOX_API_KEY='sua-chave'   # Creator Dashboard > Credentials — nunca 
 ```
 
 A chave precisa ser criada na **sua conta de usuário** (chave de grupo não publica), com
-`universe > publish` para o jogo Pool (e `universe-places > write` para `--saved`), e com o
+`universe > publish` para o jogo Pool Cleaning Tycoon (e `universe-places > write` para `--saved`), e com o
 IP da sua máquina na lista de IPs permitidos. A API não muda as configurações do jogo: API
 Services e o máximo de 8 jogadores continuam no Creator Dashboard, no navegador.
 
@@ -27,7 +27,12 @@ No [Creator Dashboard](https://create.roblox.com/dashboard/creations), dentro do
 - Ícone: `arte/icone.png`
 - Miniaturas: `arte/miniatura-1-piscina.png`, `miniatura-2-pets.png`, `miniatura-3-base.png`
 
-Sugestão de nome: **Pool 🎈 [PETS]**
+Sugestão de nome: **Pool Cleaning Tycoon 🧽 [PETS]**
+
+> O nome público da experiência (o que aparece na loja do Roblox) só muda no Creator Dashboard
+> (Creations > o jogo > ... > Configure experience > Basic Info > Name). Renomear o código, o
+> `default.project.json` ou a placa dentro do jogo não muda o nome da loja — depois de publicar a
+> v0.16.0, troque o nome lá para **Pool Cleaning Tycoon**.
 
 Sugestão de descrição:
 

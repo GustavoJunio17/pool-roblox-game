@@ -104,7 +104,7 @@ local cosmetics: { Cosmetic } = {
 }
 
 return {
-	Meta = { Name = "Pool", Version = "0.15.2" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.16.0" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.

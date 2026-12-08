@@ -34,6 +34,24 @@ function UI.tween(target: Instance, seconds: number, goal: { [string]: any }, st
 	TweenService:Create(target, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad), goal):Play()
 end
 
+-- Pulso rápido de confirmação num cartão ou botão (ao comprar, resgatar ou colocar
+-- estátua): cresce um pouco e volta. Reusa o mesmo UIScale entre pulsos.
+function UI.pulse(target: GuiObject)
+	local scale = target:FindFirstChild("Pulse") :: UIScale?
+	if not scale then
+		scale = Instance.new("UIScale")
+		scale.Name = "Pulse"
+		scale.Parent = target
+	end
+	scale.Scale = 1
+	UI.tween(scale, 0.12, { Scale = 1.07 })
+	task.delay(0.12, function()
+		if scale.Parent then
+			UI.tween(scale, 0.15, { Scale = 1 })
+		end
+	end)
+end
+
 function UI.screen(name: string, order: number?): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name

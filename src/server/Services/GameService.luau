@@ -194,6 +194,10 @@ local function refresh(player: Player, state: GameRules.State)
 	if index then
 		StatueService.Update(index, player, state)
 	end
+	-- Aplica o WalkSpeed de novo: o buff de Velocidade de estátua no pedestal muda
+	-- em qualquer ação de estado (colocar/tirar/fundir), não só em BuyUpgrade e
+	-- Rebirth, e o refresh é o ponto único por onde todas as ações passam.
+	applySpeed(player)
 	announce(player, state)
 end
 
@@ -560,7 +564,10 @@ function GameService.Init()
 		if not key or not slot then
 			return nil
 		end
-		return if Rules.placeStatue(state, key, slot) then "StatuePlaced" else nil
+		if Rules.placeStatue(state, key, slot) then
+			return "StatuePlaced", key
+		end
+		return nil
 	end)
 
 	action("TakeStatue", function(_player, state, rawSlot: any)
@@ -568,7 +575,11 @@ function GameService.Init()
 		if not slot then
 			return nil
 		end
-		return if Rules.takeStatue(state, slot) then "StatueTaken" else nil
+		local key = state.pedestals[slot]
+		if Rules.takeStatue(state, slot) then
+			return "StatueTaken", key
+		end
+		return nil
 	end)
 
 	action("FuseStatue", function(_player, state, rawKey: any)

@@ -6,4 +6,4 @@ $studio = Get-ChildItem "$env:LOCALAPPDATA\Roblox\Versions\*\RobloxStudioBeta.ex
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $studio) { Write-Host "Roblox Studio nao encontrado. Instale em https://create.roblox.com"; exit 1 }
 Start-Process $studio.FullName -ArgumentList "`"$file`""
-Write-Host "Abrindo o Pool no Roblox Studio..."
+Write-Host "Abrindo o Pool Cleaning Tycoon no Roblox Studio..."
