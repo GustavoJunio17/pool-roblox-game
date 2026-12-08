@@ -79,7 +79,7 @@ return function(test: (string, () -> ()) -> ())
 		assert(P.level(s.pets["Patinho:0"].xp) == 2)
 		assert(P.level(1e12) == Config.Pets.MaxLevel)
 		local before = s.pets["Patinho:0"].xp
-		-- o centro da fase 1 (Anel) é inativo: coleta-se de uma célula ativa do formato
+		-- a fase 1 é Quadrada cheia: o centro (0,0) é ativo
 		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
 		R.collect(s, x, z, 1)
 		assert(s.pets["Patinho:0"].xp > before)
@@ -91,7 +91,8 @@ return function(test: (string, () -> ()) -> ())
 		P.add(s.pets, "Dragão:0")
 		P.equipBest(s.pets, s.equipped, 3)
 		local taken = R.helperCollect(s, 10, fixed(0.5))
-		assert(taken == 16 and s.carried == taken and s.pool.remaining == s.pool.total - taken)
+		-- Dragão:0 ajuda 40% da taxa de 24/s (Coletor 6 / 0,25 s): 24 x 0,4 x 10 = 96
+		assert(taken == 96 and s.carried == taken and s.pool.remaining == s.pool.total - taken)
 		assert(R.sell(s) >= math.floor(taken * 1.6))
 		s.carried = math.floor(R.stat(s, "Backpack"))
 		assert(R.helperCollect(s, 10, fixed(0.5)) == 0, "mochila cheia")

@@ -166,7 +166,7 @@ return function(test: (string, () -> ()) -> ())
 		assert(R.sell(s) == 108)
 		S.add(s.statues, "Mochila", "Comum", 0)
 		R.placeStatue(s, "Mochila:Comum:0", 3)
-		assert(math.floor(R.stat(s, "Backpack")) == 27)
+		assert(math.floor(R.stat(s, "Backpack")) == 165, "Mochila 150 + 10% da estátua")
 		S.add(s.statues, "Alcance", "Comum", 0)
 		R.placeStatue(s, "Alcance:Comum:0", 4)
 		assert(close(R.stat(s, "Range"), 3.5))
@@ -183,7 +183,7 @@ return function(test: (string, () -> ()) -> ())
 		assert(R.placeStatue(s, "Tesouro:Comum:0", 7))
 		s.pool.remaining = 0
 		local clear = R.tryAdvance(s, function() return 0.99 end)
-		assert(clear and clear.bonus == 275 and clear.statue == nil, "bônus 250 + 10% do Tesouro")
+		assert(clear and clear.bonus == 2200 and clear.statue == nil, "bônus 2000 + 10% do Tesouro")
 	end)
 
 	test("estátua Pet aumenta a força e o XP dos pets", function()
@@ -198,8 +198,7 @@ return function(test: (string, () -> ()) -> ())
 				R.placeStatue(s, "Pet:Comum:0", 1)
 			end
 			local after = R.petBonus(s).helper
-			-- a fase 1 é um Anel: o centro (0,0) é ilha inativa, então coleta-se numa
-			-- célula ativa do meio da piscina
+			-- a fase 1 é Quadrada cheia: o centro (0,0) é ativo, coleta-se no meio da piscina
 			local cell = s.pool.active[math.floor(#s.pool.active / 2)]
 			local x, z = PoolRules.cellCenter(s.pool, cell)
 			R.collect(s, x, z, 1)
@@ -208,7 +207,8 @@ return function(test: (string, () -> ()) -> ())
 		local plain, xpPlain = withPet(false)
 		local buffed, xpBuffed = withPet(true)
 		assert(close(plain, 0.06) and close(buffed, 0.06 * 1.08))
-		assert(close(xpPlain, 4) and close(xpBuffed, 4 * 1.08))
+		-- 1 s a 24 bolinhas/s (Coletor 6 / 0,25 s): 24 de XP sem estátua, +8% com ela
+		assert(close(xpPlain, 24) and close(xpBuffed, 24 * 1.08))
 	end)
 
 	test("limpar a piscina pode dar estátua (sorteio no servidor)", function()

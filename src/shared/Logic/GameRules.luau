@@ -747,9 +747,9 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		-- perfis de antes do tutorial que já jogaram não o veem
 		local played = state.phase > 1 or state.rebirths > 0 or state.totalCollected > 0
 		state.tutorial = math.floor(num(data.tutorial, if played then 5 else 1, 1))
-		-- a grade muda com a fase (20/24/28) e o formato com fase+rebirths: um save antigo cuja
+		-- a grade muda com a fase (28/32/36) e o formato com fase+rebirths: um save antigo cuja
 		-- grade não bate com a atual vira piscina cheia, como já acontecia com dados inválidos.
-		-- Saves das fases 1-3 (grade 20) restauram exatos; o campo `unit` antigo é ignorado.
+		-- Saves das fases 1-3 (grade 28) restauram exatos; o campo `unit` antigo é ignorado.
 		state.pool = poolRules.restore(PoolShapes.gridSizeForPhase(state.phase), config.Pool.CellSize,
 			R.phaseItems(state.phase), data.cells, PoolShapes.shapeForPhase(state.phase, state.rebirths),
 			state.phase, state.rebirths)

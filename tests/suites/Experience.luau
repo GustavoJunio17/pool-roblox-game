@@ -35,25 +35,31 @@ return function(test: (string, () -> ()) -> ())
 		assert(R.deserialize({}).tutorial == 1)
 	end)
 
-	test("começa com mil bolinhas pegando 1 por vez", function()
+	test("começa com 8 mil bolinhas pegando 6 por vez", function()
 		local s = R.newState()
-		assert(s.pool.total == 1000 and s.pool.remaining == 1000)
-		assert(R.stat(s, "Collector") == 1)
-		-- o centro da fase 1 (Anel) é inativo: coleta-se de uma célula ativa do formato
+		assert(s.pool.total == 8000 and s.pool.remaining == 8000)
+		assert(R.stat(s, "Collector") == 6)
+		-- a fase 1 é Quadrada cheia: o centro (0,0) é ativo
 		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
 		local grabs = {}
 		for _ = 1, 20 do -- 4 segundos em ticks de 0,2 s
 			local taken = R.collect(s, x, z, 0.2)
 			table.insert(grabs, taken)
-			assert(taken <= 1, "pegou mais de uma de uma vez")
+			assert(taken <= 6, "pegou mais que o Coletor de uma vez")
 		end
-		assert(s.carried == 16 and s.pool.remaining == R.phaseItems(1) - 16)
+		-- 4 s a 24 bolinhas/s dariam 96, mas as colunas ao alcance esvaziam (82) e o teste
+		-- não escorre: no jogo o escorrimento repõe as colunas ao redor
+		assert(s.carried == 82 and s.pool.remaining == R.phaseItems(1) - 82)
 		s.upgrades.Collector = 4
-		assert(R.collect(s, x, z, 0.25) == R.statAt("Collector", 4))
+		-- célula nova no meio, com as colunas cheias
+		local cell = s.pool.active[math.floor(#s.pool.active / 2)]
+		local x2, z2 = PoolRules.cellCenter(s.pool, cell)
+		assert(R.collect(s, x2, z2, 0.25) == R.statAt("Collector", 4))
 	end)
 
-	test("a piscina inicial é rasa e as seguintes afundam, até o teto do tier", function()
-		assert(R.phaseDepth(1) < 10, "fase 1: " .. R.phaseDepth(1))
+	test("a piscina inicial tem ~15 studs e as seguintes afundam, até o teto do tier", function()
+		-- fase 1: 8000 itens / 784 células Quadrada 28 = 11 camadas x 1,35 = 14,85 studs
+		assert(R.phaseDepth(1) > 10 and R.phaseDepth(1) < 20, "fase 1: " .. R.phaseDepth(1))
 		assert(R.phaseDepth(4) > 40, "fase 4: " .. R.phaseDepth(4))
 		assert(R.phaseDepth(9) <= 80, "fase 9: " .. R.phaseDepth(9))
 		assert(R.phaseDepth(24) <= 80, "fase 24: " .. R.phaseDepth(24))

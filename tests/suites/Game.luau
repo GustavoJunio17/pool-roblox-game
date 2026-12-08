@@ -11,8 +11,8 @@ local StatueRules = require("../../src/shared/Logic/StatueRules")
 local R = GameRules.new(Config, PoolRules, PetRules, MetaRules, StatueRules)
 
 return function(test: (string, () -> ()) -> ())
-	test("piscinas começam em mil e seguem 5k, 10k, 20k, 50k... sem parar", function()
-		local expected = { 1000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8 }
+	test("piscinas começam em 8 mil e seguem 20k, 30k, 50k, 120k... sem parar", function()
+		local expected = { 8000, 20000, 30000, 50000, 120000, 250000, 500000, 1e6, 2e6, 4e6, 1e7, 2e7, 4e7, 1e8, 2e8 }
 		for phase, size in expected do
 			assert(R.phaseItems(phase) == size, "fase " .. phase .. " = " .. R.phaseItems(phase))
 		end
@@ -93,22 +93,27 @@ return function(test: (string, () -> ()) -> ())
 		assert(not ok and reason == "MaxLevel")
 	end)
 
-	test("limpar a piscina passa de fase com bônus e muda o formato", function()
+	test("limpar a piscina passa de fase com bônus; fases 1-2 são quadradas e a 3 muda o formato", function()
 		local s = R.newState()
 		assert(R.tryAdvance(s) == nil)
 		local shape = s.pool.shape
+		assert(shape == "Quadrada", "a fase 1 é sempre Quadrada")
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
 		local clear = R.tryAdvance(s)
 		assert(clear and clear.bonus > 0 and s.phase == 2)
 		assert(s.pool.remaining == R.phaseItems(2))
-		assert(s.pool.shape ~= shape, "nova fase, novo formato")
+		assert(s.pool.shape == shape, "a fase 2 repete o formato da fase 1")
 		assert(s.pool.cells == PoolShapes.gridSizeForPhase(2))
+		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
+		assert(R.tryAdvance(s))
+		assert(s.phase == 3 and s.pool.shape == "Cruz", "a fase 3 é Cruz")
+		assert(s.pool.cells == PoolShapes.gridSizeForPhase(3))
 	end)
 
 	test("o ímã permite terminar a piscina parado", function()
 		local s = R.newState()
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total - 20, true)
-		-- o centro da fase 1 (Anel) é inativo: coleta-se de uma célula ativa do formato
+		-- a fase 1 é Quadrada cheia: o centro (0,0) é ativo, então o ímã puxa do meio
 		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
 		for _ = 1, 100 do
 			R.collect(s, x, z, 0.2)
