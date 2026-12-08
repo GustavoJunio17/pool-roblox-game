@@ -15,7 +15,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 local PlotService = require(script.Parent.PlotService)
 local CompetitionService = require(script.Parent.CompetitionService)
-local BaseService = require(script.Parent.BaseService)
+local StatueService = require(script.Parent.StatueService)
 local TrailModel = require(script.Parent.Parent.Lib.TrailModel)
 local TestMode = require(script.Parent.Parent.Lib.TestMode)
 local Backpack = require(script.Parent.Parent.Lib.BackpackModel)
@@ -60,9 +60,9 @@ local function sendState(player: Player, state: GameRules.State)
 		owned = state.owned,
 		skin = state.skin,
 		trail = state.trail,
-		buildings = state.buildings,
-		baseColor = state.baseColor,
-		bank = math.floor(state.bank),
+		statues = state.statues,
+		pedestals = state.pedestals,
+		statueSlots = Rules.statueSlots(state),
 		dailyReady = (Rules.Meta.daily(state, os.time())),
 		dailyDay = select(2, Rules.Meta.daily(state, os.time())),
 		missions = state.missions,
@@ -189,7 +189,7 @@ local function refresh(player: Player, state: GameRules.State)
 	updateLeaderstats(player, state)
 	local index = PlotService.IndexOf(player)
 	if index then
-		BaseService.Update(index, player, state)
+		StatueService.Update(index, player, state)
 	end
 	announce(player, state)
 end
@@ -253,11 +253,7 @@ function GameService.Attach(player: Player, state: GameRules.State, saves: boole
 	end)
 	applySpeed(player)
 	sendPool(player, state)
-	local earned = Rules.Meta.offline(state, Rules.itemValue(state.phase, state.rebirths), os.time())
 	refresh(player, state)
-	if earned > 0 then
-		task.delay(6, Net.FireClient, "Notice", player, "Offline", earned) -- depois da tela de loading
-	end
 end
 
 function GameService.Detach(player: Player)
@@ -271,7 +267,6 @@ end
 local function step(player: Player, state: GameRules.State, dt: number)
 	state.phaseTime += dt
 	local boostEnded = Rules.Meta.tickBoosts(state, dt)
-	Rules.Meta.produce(state, Rules.itemValue(state.phase, state.rebirths), dt)
 	local index = PlotService.IndexOf(player)
 	local character = player.Character
 	if not index or not character then
@@ -341,14 +336,6 @@ local function step(player: Player, state: GameRules.State, dt: number)
 		end
 	end
 
-	if position.Y < 20 and Layout.onBankPad(Game, index, position.X, position.Z) then
-		local amount = Rules.Meta.collectBank(state)
-		if amount > 0 then
-			changedState = true
-			Net.FireClient("Notice", player, "Bank", amount)
-		end
-	end
-
 	player:SetAttribute("Sucking", sucking) -- os clientes ligam o redemoinho do sugador
 
 	-- o que ficou alto demais escorre para o buraco, no jeito de cada tema
@@ -358,13 +345,18 @@ local function step(player: Player, state: GameRules.State, dt: number)
 		Net.FireClient("PoolFlow", player, moves)
 	end
 
-	local clear = Rules.tryAdvance(state)
+	local clear = Rules.tryAdvance(state, random)
 	if clear then
 		changedState = true
 		-- tira o jogador do fundo antes de a piscina encher de novo
 		PlotService.TeleportHome(player)
 		sendPool(player, state)
 		Net.FireClient("Notice", player, "Cleared", clear.bonus + clear.medalBonus)
+		if clear.statue then
+			-- TODO(FX): burstStatue — Frente C: efeito de drop de estátua (Notice "StatueDrop",
+			-- com { id, rarity, grade }). O Hud já mostra o aviso; falta o som e o brilho.
+			Net.FireClient("Notice", player, "StatueDrop", clear.statue)
+		end
 		CompetitionService.ReportClear(player, clear)
 	end
 
@@ -381,7 +373,6 @@ local function summary(): { any }
 			local fraction = state.pool.remaining / state.pool.total
 			table.insert(list, { plot = index, userId = player.UserId, phase = state.phase, fraction = fraction })
 			local cleared = math.floor((1 - fraction) * 100)
-			BaseService.SetBank(index, math.floor(state.bank), (state.buildings.Plant or 0) > 0)
 			PlotService.SetSign(index, string.format("%s\nFase %d · %d%% limpa", player.DisplayName, state.phase, cleared))
 		end
 	end
@@ -541,24 +532,35 @@ function GameService.Init()
 		return if ok then "Cosmetic" else reason
 	end)
 
-	action("UpgradeBuilding", function(_player, state, id: any)
-		if type(id) ~= "string" or not Rules.Meta.building(id) then
+	local function statueKey(value: any): string?
+		return if type(value) == "string" and Rules.Statues.valid(value) then value else nil
+	end
+
+	action("PlaceStatue", function(_player, state, rawKey: any, rawSlot: any)
+		local key = statueKey(rawKey)
+		local slot = Validate.integer(rawSlot, 1, Rules.statueSlots(state))
+		if not key or not slot then
 			return nil
 		end
-		local ok, reason = Rules.Meta.build(state, id)
-		if not ok then
-			return reason
-		end
-		return "Built", { name = Rules.Meta.building(id).Name, level = state.buildings[id] }
+		return if Rules.placeStatue(state, key, slot) then "StatuePlaced" else nil
 	end)
 
-	action("SetBaseColor", function(_player, state, raw: any)
-		local color = Validate.integer(raw, 1, #Game.Base.Colors)
-		if not color then
+	action("TakeStatue", function(_player, state, rawSlot: any)
+		local slot = Validate.integer(rawSlot, 1, Rules.statueSlots(state))
+		if not slot then
 			return nil
 		end
-		state.baseColor = color
-		return "Cosmetic"
+		return if Rules.takeStatue(state, slot) then "StatueTaken" else nil
+	end)
+
+	action("FuseStatue", function(_player, state, rawKey: any)
+		local key = statueKey(rawKey)
+		local result = if key then Rules.fuseStatue(state, key) else nil
+		if not result then
+			return nil
+		end
+		local id, rarity, grade = Rules.Statues.parse(result)
+		return "StatueFused", { id = id, rarity = rarity, grade = grade }
 	end)
 
 	action("ClaimDaily", function(_player, state)
@@ -572,27 +574,12 @@ function GameService.Init()
 		return if gems > 0 then "Mission" else nil, gems
 	end)
 
-	Net.OnServerEvent("GoBase", function(player: Player)
+	Net.OnServerEvent("GoGarden", function(player: Player)
 		local index = PlotService.IndexOf(player)
 		local character = player.Character
 		if states[player] and index and character then
-			local x, z = Layout.baseSpot(Game, index, 0, 6)
+			local x, z = Layout.gardenSpot(Game, index, 0, 6)
 			character:PivotTo(CFrame.new(x, 5, z))
-		end
-	end)
-
-	-- botão de construir em cima do lote, no próprio mapa
-	BaseService.SetBuilder(function(player: Player, id: string)
-		local state = states[player]
-		if not state then
-			return
-		end
-		local ok, reason = Rules.Meta.build(state, id)
-		if ok then
-			refresh(player, state)
-			Net.FireClient("Notice", player, "Built", { name = Rules.Meta.building(id).Name, level = state.buildings[id] })
-		else
-			Net.FireClient("Notice", player, reason)
 		end
 	end)
 

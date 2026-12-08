@@ -24,20 +24,15 @@ function Layout.isAway(config: any, index: number, x: number, z: number): boolea
 	local forward = (z - p.z) * p.front
 	local margin = 14
 	return math.abs(x - p.x) > half + margin
-		or forward < -half - config.Base.Gap - config.Base.Depth - margin
+		or forward < -half - config.Statues.Gap - config.Statues.Depth - margin
 		or forward > half + config.World.SellPadGap + margin
 end
 
--- Ponto dentro da base: `u` de lado a partir do meio, `v` para o fundo a partir do começo.
-function Layout.baseSpot(config: any, index: number, u: number, v: number): (number, number)
+-- Ponto dentro do jardim: `u` de lado a partir do meio, `v` para o fundo a partir do começo.
+function Layout.gardenSpot(config: any, index: number, u: number, v: number): (number, number)
 	local p = Layout.plot(config, index)
 	local half = config.Pool.Cells * config.Pool.CellSize / 2
-	return p.x + u, p.z - p.front * (half + config.Base.Gap + v)
-end
-
-function Layout.onBankPad(config: any, index: number, x: number, z: number): boolean
-	local px, pz = Layout.baseSpot(config, index, config.Base.BankSpot[1], config.Base.BankSpot[2])
-	return math.abs(x - px) <= 3.5 and math.abs(z - pz) <= 3.5
+	return p.x + u, p.z - p.front * (half + config.Statues.Gap + v)
 end
 
 function Layout.onSellPad(config: any, index: number, x: number, z: number): boolean

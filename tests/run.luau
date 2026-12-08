@@ -25,6 +25,7 @@ local suites: { (test: (string, () -> ()) -> ()) -> () } = {
 	require("./suites/Shop"),
 	require("./suites/Slide"),
 	require("./suites/Meta"),
+	require("./suites/Statues"),
 }
 
 for _, suite in suites do

@@ -24,7 +24,7 @@ local PLAY = { x = 226, z = 148 } -- até onde vai a cerca
 
 local floors: { Part } = {}
 local _, MAX_DEPTH = PoolRules.depth(Game.Pool.MaxBalls, Game.Pool.Cells, Game.Pool.LayerHeight)
-local _, BASE_DEPTH = PoolRules.depth(Game.Pool.Sizes[1], Game.Pool.Cells, Game.Pool.LayerHeight)
+local _, FIRST_DEPTH = PoolRules.depth(Game.Pool.Sizes[1], Game.Pool.Cells, Game.Pool.LayerHeight)
 
 local function part(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3): Part
 	local p = Instance.new("Part")
@@ -70,7 +70,7 @@ local function buildPlot(folder: Folder, index: number)
 
 	-- fundo (desce a cada fase) e paredes do buraco
 	floors[index] = part(model, "PoolFloor", Vector3.new(size, 1, size),
-		Vector3.new(plot.x, -BASE_DEPTH - 0.5, plot.z), Color3.fromRGB(150, 215, 255))
+		Vector3.new(plot.x, -FIRST_DEPTH - 0.5, plot.z), Color3.fromRGB(150, 215, 255))
 	local depth = MAX_DEPTH + 2
 	local tile = Color3.fromRGB(70, 170, 225)
 	for _, dir in { -1, 1 } do

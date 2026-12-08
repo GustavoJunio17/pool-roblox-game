@@ -7,9 +7,10 @@ local Layout = require("../../src/shared/Logic/Layout")
 local PoolRules = require("../../src/shared/Logic/PoolRules")
 local PetRules = require("../../src/shared/Logic/PetRules")
 local MetaRules = require("../../src/shared/Logic/MetaRules")
+local StatueRules = require("../../src/shared/Logic/StatueRules")
 local Tutorial = require("../../src/shared/Logic/Tutorial")
 
-local R = GameRules.new(Config, PoolRules, PetRules, MetaRules)
+local R = GameRules.new(Config, PoolRules, PetRules, MetaRules, StatueRules)
 
 return function(test: (string, () -> ()) -> ())
 	test("tutorial segue coletar, encher, vender, comprar", function()

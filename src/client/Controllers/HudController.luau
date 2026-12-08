@@ -161,14 +161,11 @@ function HudController.Start()
 		Rebirth = function(v)
 			return "REBIRTH " .. tostring(v) .. "!"
 		end,
-		Bank = function(v)
-			return "Cofre da usina: +$ " .. Format.compact(v)
+		StatueDrop = function(v)
+			return string.format("Nova estátua: %s (%s)!", v.id, v.rarity)
 		end,
-		Offline = function(v)
-			return "Sua usina rendeu $ " .. Format.compact(v) .. " enquanto você estava fora"
-		end,
-		Built = function(v)
-			return string.format("%s agora no nível %d!", v.name, v.level)
+		StatueFused = function(v)
+			return string.format("Fusão! %s %s", v.id, v.rarity)
 		end,
 		Boost = function(v)
 			return v .. " ativado!"
