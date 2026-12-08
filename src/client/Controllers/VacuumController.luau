@@ -6,18 +6,26 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Game = require(ReplicatedStorage.Shared.Config.Game)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Shapes = require(script.Parent.Parent.Lib.Shapes)
 
 local VacuumController = {}
 
 local HOSE_PARTS = 12
-local STREAKS = 14
-local FLIGHT = 0.32 -- segundos do item até o bocal
-local GULP = 0.28 -- segundos do bocal até a mochila
+local STREAKS = 22 -- redemoinho: mais peças para o espiral ficar visível em taxa alta
+local FLOW_DOTS = 6 -- marcadores de fluxo que viajam pela mangueira
+local FLIGHT = 0.32 -- segundos do item até o bocal (base; cai com a taxa de coleta)
+local GULP = 0.28 -- segundos do bocal até a mochila (base; cai com a taxa de coleta)
 local HOLD = 0.5 -- quanto o redemoinho continua depois da última sugada
 local VIEW_DISTANCE = 160
+local FAR_DISTANCE = 80 -- além disso, o sugador de outro jogador roda reduzido
+-- Celular (só toque) fica com menos partículas, mesmo padrão do PoolController.
+local MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local MOBILE_PARTICLE_SCALE = 0.4 -- fração de partículas/efeitos mantida no celular
+local FAR_DETAIL_SCALE = 0.4 -- fração mantida para jogadores distantes
 
 -- cores do visual comprado na loja
 local function skinColors(id: string): (Color3, Color3)
@@ -37,13 +45,16 @@ local TIERS = {
 	Color3.fromRGB(255, 205, 40),
 }
 
-type Gulp = { age: number, color: Color3 }
-type Piece = { part: BasePart, offset: CFrame }
+type Gulp = { age: number, color: Color3, duration: number }
+type Piece = { part: BasePart, offset: CFrame, size: Vector3 }
 type Rig = {
 	folder: Folder,
 	nozzle: { Piece },
 	accents: { BasePart },
+	light: BasePart?,
+	tier: Color3,
 	hose: { BasePart },
+	flow: { BasePart },
 	streaks: { BasePart },
 	gulps: { Gulp },
 	mouth: CFrame, -- boca do sugador no mundo; -Z aponta para fora
@@ -54,11 +65,16 @@ type Rig = {
 	tube: Color3,
 }
 type Extra = { part: BasePart, offset: CFrame, size: Vector3 }
-type Flight = { part: BasePart, size: Vector3, from: CFrame, extras: { Extra }, rig: Rig, age: number, spin: number }
+type Flight = { part: BasePart, size: Vector3, from: CFrame, extras: { Extra }, rig: Rig, age: number, spin: number, duration: number, speed: number }
 
 local rigs: { [Player]: Rig } = {}
 local flights: { Flight } = {}
 local root3: Folder
+
+-- Pegadas do próprio jogador no último segundo: cada PoolDelta próprio é uma pegada do
+-- servidor (no máximo uma por tick, 5/s). Serve para estimar a taxa de coleta local.
+local grabTimes: { number } = {}
+local measuredRate = 0 -- pegadas/s do jogador local, atualizada a cada quadro
 
 -- Peças do bocal em coordenadas locais: origem na empunhadura, -Z para a boca.
 local function buildNozzle(rig: Rig, scale: number)
@@ -72,7 +88,7 @@ local function buildNozzle(rig: Rig, scale: number)
 	local forward = CFrame.Angles(math.rad(-90), 0, 0) -- deita os discos ao longo do eixo Z
 	local function add(part: BasePart)
 		part.CastShadow = true
-		table.insert(rig.nozzle, { part = part, offset = part.CFrame })
+		table.insert(rig.nozzle, { part = part, offset = part.CFrame, size = part.Size })
 	end
 	local function tube(diameter: number, length: number, z: number, color: Color3, material: Enum.Material?): Part
 		local part = Shapes.disc(rig.folder, diameter * scale, length * scale, CFrame.new(0, 0, z * scale) * forward, color, material)
@@ -91,7 +107,23 @@ local function buildNozzle(rig: Rig, scale: number)
 	tube(1.05, 0.02, -1.66, Color3.fromRGB(10, 10, 15)) -- fundo escuro da boca
 	-- empunhadura
 	add(Shapes.block(rig.folder, Vector3.new(0.18, 0.55, 0.22) * scale, CFrame.new(0, -0.45 * scale, 0.05 * scale), HOSE))
-	add(Shapes.ball(rig.folder, 0.16 * scale, CFrame.new(0, 0.36 * scale, -0.1 * scale), Color3.fromRGB(90, 255, 160), Enum.Material.Neon))
+	-- luz indicadora: pulsa e clareia com a taxa de coleta
+	local light = Shapes.ball(rig.folder, 0.16 * scale, CFrame.new(0, 0.36 * scale, -0.1 * scale), Color3.fromRGB(90, 255, 160), Enum.Material.Neon)
+	rig.light = light
+	add(light)
+end
+
+-- Taxa de coleta 0..1: 0 parado, 1 no máximo. O próprio jogador usa as pegadas medidas no
+-- último segundo; os outros usam o nível do Coletor como aproximação (sem dado no cliente).
+local function rateFor(player: Player, rig: Rig, active: boolean): number
+	if not active then
+		return 0
+	end
+	if player == Players.LocalPlayer then
+		return math.clamp(0.35 + 0.65 * measuredRate / 5, 0, 1)
+	else
+		return math.clamp(0.35 + 0.65 * rig.level / 49, 0, 1)
+	end
 end
 
 local function scaleFor(level: number): number
@@ -106,7 +138,10 @@ local function createRig(player: Player): Rig
 		folder = folder,
 		nozzle = {},
 		accents = {},
+		light = nil,
+		tier = TIERS[1],
 		hose = {},
+		flow = {},
 		streaks = {},
 		gulps = {},
 		mouth = CFrame.identity,
@@ -119,6 +154,11 @@ local function createRig(player: Player): Rig
 	for _ = 1, HOSE_PARTS do
 		local part = Shapes.disc(folder, 0.3, 0.3, CFrame.identity, Color3.new())
 		table.insert(rig.hose, part)
+	end
+	for _ = 1, FLOW_DOTS do
+		local dot = Shapes.ball(folder, 0.16, CFrame.identity, Color3.fromRGB(190, 240, 255), Enum.Material.Neon)
+		dot.Transparency = 1
+		table.insert(rig.flow, dot)
 	end
 	for _ = 1, STREAKS do
 		local part = Shapes.block(folder, Vector3.new(0.07, 0.07, 0.5), CFrame.identity, Color3.fromRGB(220, 245, 255))
@@ -149,7 +189,8 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local camera = workspace.CurrentCamera
-	if not character or not root or not camera or (camera.CFrame.Position - root.Position).Magnitude > VIEW_DISTANCE then
+	local distance = if root and camera then (camera.CFrame.Position - root.Position).Magnitude else math.huge
+	if not character or not root or not camera or distance > VIEW_DISTANCE then
 		hide(rig)
 		return
 	end
@@ -159,6 +200,15 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 		rig.activeUntil = now + HOLD
 	end
 	local active = now < rig.activeUntil
+	local rate = rateFor(player, rig, active)
+	-- detalhe do efeito: jogador distante e celular rodam reduzidos
+	local detail = 1
+	if player ~= Players.LocalPlayer and distance > FAR_DISTANCE then
+		detail = FAR_DETAIL_SCALE
+	end
+	if MOBILE then
+		detail *= MOBILE_PARTICLE_SCALE
+	end
 
 	local level = (player:GetAttribute("VacuumLevel") :: number?) or 0
 	local skin = (player:GetAttribute("VacuumSkin") :: string?) or "SkinClassic"
@@ -168,6 +218,7 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 		rig.body, rig.tube = skinColors(skin)
 		buildNozzle(rig, scaleFor(level))
 		local color = TIERS[math.min(#TIERS, level // 10 + 1)]
+		rig.tier = color
 		for _, part in rig.accents do
 			part.Color = color
 		end
@@ -179,8 +230,20 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 	local aim = root.CFrame:PointToWorldSpace(Vector3.new(0.6, -3.2, -4.5))
 	local shake = if active then Vector3.new(math.noise(now * 25, 0), math.noise(0, now * 25), 0) * 0.12 else Vector3.zero
 	local pose = CFrame.lookAt(grip + shake, aim)
+	-- pulso do bocal enquanto suga: cresce com a taxa e volta ao tamanho normal parado
+	local pulse = if active then 1 + (math.sin(now * 12) * 0.05 + 0.04) * rate else 1
+	local glow = if active then 0.15 + 0.35 * rate else 0
 	for _, piece in rig.nozzle do
-		piece.part.CFrame = pose * piece.offset
+		piece.part.Size = piece.size * pulse
+		piece.part.CFrame = pose * CFrame.new(piece.offset.Position * pulse) * piece.offset.Rotation
+	end
+	-- anéis do nível clareiam e a luz indicadora vai de verde a branco com a taxa
+	local accentColor = rig.tier:Lerp(Color3.new(1, 1, 1), glow)
+	for _, part in rig.accents do
+		part.Color = accentColor
+	end
+	if rig.light then
+		rig.light.Color = Color3.fromRGB(90, 255, 160):Lerp(Color3.new(1, 1, 1), glow)
 	end
 	local scale = scaleFor(level)
 	rig.mouth = pose * CFrame.new(0, 0, -1.66 * scale)
@@ -195,7 +258,7 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 	for i = #rig.gulps, 1, -1 do
 		local gulp = rig.gulps[i]
 		gulp.age += dt
-		if gulp.age >= GULP then
+		if gulp.age >= gulp.duration then
 			table.remove(rig.gulps, i)
 		end
 	end
@@ -207,7 +270,7 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 		local diameter = if i % 2 == 0 then 0.34 else 0.28 -- sanfona
 		local color = rig.tube
 		for _, gulp in rig.gulps do
-			local near = 1 - math.abs(gulp.age / GULP - t) * HOSE_PARTS / 2
+			local near = 1 - math.abs(gulp.age / gulp.duration - t) * HOSE_PARTS / 2
 			if near > 0 then
 				diameter += 0.35 * near
 				color = gulp.color
@@ -218,16 +281,34 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 		previous = point
 	end
 
-	-- redemoinho de ar convergindo para a boca
+	-- fluxo na mangueira: pontos de luz viajam do bocal até a mochila enquanto suga,
+	-- mais rápido quando a taxa é maior; parados, somem
+	local flowCount = if active then math.floor(#rig.flow * detail) else 0
+	local flowSpeed = 0.9 + 1.3 * rate
+	for i, dot in rig.flow do
+		if i <= flowCount then
+			local t = (now * flowSpeed + i / #rig.flow) % 1
+			dot.CFrame = CFrame.new(bezier(start, bend, finish, t))
+			dot.Transparency = 0.25
+		else
+			dot.Transparency = 1
+		end
+	end
+
+	-- redemoinho de ar convergindo para a boca: mais riscos, mais rápidos e mais
+	-- fechados/opacos conforme a taxa; no celular e de longe, menos riscos
+	local streakCount = if active then math.floor(#rig.streaks * detail * (0.45 + 0.55 * rate)) else 0
+	local streakSpeed = 2.4 + 3.2 * rate
+	local streakRadius = 1.7 * (0.8 + 0.4 * rate)
 	for i, streak in rig.streaks do
-		if active then
-			local t = (now * 2.4 + i / STREAKS) % 1
-			local radius = (1 - t) * 1.7 + 0.15
+		if i <= streakCount then
+			local t = (now * streakSpeed + i / STREAKS) % 1
+			local radius = (1 - t) * streakRadius + 0.15
 			local angle = t * 7 + i * 2.4
 			local offset = Vector3.new(math.cos(angle) * radius, math.sin(angle) * radius, -(1 - t) * 3.4)
 			local position = rig.mouth:PointToWorldSpace(offset)
 			streak.CFrame = CFrame.lookAt(position, rig.mouth.Position)
-			streak.Transparency = 0.85 - t * 0.5
+			streak.Transparency = (0.9 - 0.3 * rate) - t * 0.45
 		else
 			streak.Transparency = 1
 		end
@@ -238,9 +319,9 @@ local function updateFlights(dt: number)
 	for i = #flights, 1, -1 do
 		local flight = flights[i]
 		flight.age += dt
-		local t = flight.age / FLIGHT
+		local t = flight.age / flight.duration
 		if t >= 1 or not flight.rig.folder.Parent then
-			table.insert(flight.rig.gulps, { age = 0, color = flight.part.Color })
+			table.insert(flight.rig.gulps, { age = 0, color = flight.part.Color, duration = GULP / (0.8 + 0.5 * math.clamp(measuredRate / 5, 0, 1)) })
 			flight.part:Destroy()
 			table.remove(flights, i)
 			continue
@@ -248,7 +329,7 @@ local function updateFlights(dt: number)
 		-- acelera em direção à boca, girando em espiral e encolhendo
 		local pull = t * t
 		local mouth = flight.rig.mouth.Position
-		local swirl = flight.spin + t * 12
+		local swirl = flight.spin + t * flight.speed
 		local radius = (1 - t) * t * 3
 		local position = flight.from.Position:Lerp(mouth, pull)
 			+ Vector3.new(math.cos(swirl) * radius, math.sin(math.pi * t) * 1.4, math.sin(swirl) * radius)
@@ -277,6 +358,8 @@ function VacuumController.Suck(item: BasePart)
 		end
 	end
 	rig.activeUntil = os.clock() + HOLD
+	-- voo mais rápido (e giro mais fechado) quando a taxa de coleta está alta
+	local rate = math.clamp(measuredRate / 5, 0, 1)
 	table.insert(flights, {
 		part = item,
 		size = item.Size,
@@ -285,6 +368,8 @@ function VacuumController.Suck(item: BasePart)
 		rig = rig,
 		age = 0,
 		spin = math.random() * 6,
+		duration = FLIGHT / (0.7 + 0.6 * rate),
+		speed = 12 * (0.7 + 0.6 * rate),
 	})
 end
 
@@ -296,8 +381,18 @@ end
 
 function VacuumController.Start()
 	Players.PlayerRemoving:Connect(removeRig)
+	-- cada PoolDelta próprio é uma pegada: alimenta a taxa medida (último segundo)
+	Net.OnClientEvent("PoolDelta", function(_, fromPets: boolean)
+		if not fromPets then
+			table.insert(grabTimes, os.clock())
+		end
+	end)
 	RunService.RenderStepped:Connect(function(dt: number)
 		local now = os.clock()
+		while #grabTimes > 0 and now - grabTimes[1] > 1 do
+			table.remove(grabTimes, 1)
+		end
+		measuredRate = #grabTimes
 		for _, player in Players:GetPlayers() do
 			update(player, rigs[player] or createRig(player), dt, now)
 		end

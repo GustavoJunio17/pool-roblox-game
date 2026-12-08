@@ -3,6 +3,7 @@
 -- Os volumes (0 a 10) vêm do perfil na entrada e são mandados de volta quando o jogador muda.
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
@@ -15,13 +16,51 @@ local AudioController = {}
 local volumes = { music = 5, sfx = 8 }
 local music = Instance.new("Sound")
 
+-- Loop de sucção: um Sound contínuo cujo pitch/volume seguem a taxa de coleta do próprio
+-- jogador. A taxa é estimada pelos PoolDelta recebidos (cada um é uma pegada do servidor) e
+-- decai sozinha quando a coleta para; o som só toca enquanto o atributo "Sucking" está ligado.
+local suctionSound: Sound? = nil
+local suctionRate = 0 -- pegadas por segundo (suavizado)
+-- Teto em regime permanente: com +1 por pegada e decaimento x0.75 a cada 0.1s, 5 pegadas/s
+-- (uma por tick do servidor) estabilizam a taxa em 1.5; é esse valor que dá força máxima.
+local SUCTION_MAX_RATE = 1.5
+
 local function applyMusic()
 	music.Volume = Audio.Music.Volume * volumes.music / 10
 end
 
+local function updateSuction()
+	local cue = Audio.Cues.Suction
+	if not cue then
+		return
+	end
+	local sucking = Players.LocalPlayer:GetAttribute("Sucking") == true
+	local strength = math.clamp(suctionRate / SUCTION_MAX_RATE, 0, 1)
+	if not sucking or strength <= 0.05 or volumes.sfx <= 0 then
+		if suctionSound then
+			suctionSound:Stop()
+		end
+		return
+	end
+	if not suctionSound then
+		local sound = Instance.new("Sound")
+		sound.Name = "Suction"
+		sound.SoundId = cue.Id
+		sound.Looped = true
+		sound.Parent = SoundService
+		suctionSound = sound
+	end
+	-- pitch/volume sobem com a taxa: mais rápido = sucção mais aguda e mais alta
+	suctionSound.PlaybackSpeed = 0.7 + 0.6 * strength
+	suctionSound.Volume = cue.Volume * (0.3 + 0.7 * strength) * volumes.sfx / 8 -- 8 é o padrão
+	if not suctionSound.IsPlaying then
+		suctionSound:Play()
+	end
+end
+
 local function play(name: string, pitch: number?)
 	local cue = Audio.Cues[name]
-	if volumes.sfx <= 0 or not cue then
+	if volumes.sfx <= 0 or not cue or cue.Loop then -- loops são gerenciados à parte
 		return
 	end
 	for i, note in cue.Notes do
@@ -122,11 +161,24 @@ function AudioController.Start()
 	local lastPop = 0
 	Net.OnClientEvent("PoolDelta", function(_, fromPets: boolean)
 		local now = os.clock()
+		if not fromPets then
+			suctionRate += 1 -- cada PoolDelta próprio é uma pegada: alimenta o loop de sucção
+		end
 		if not fromPets and now - lastPop >= Audio.CollectInterval then
 			lastPop = now
 			play("Collect", 0.9 + math.random() * 0.35)
 		end
 	end)
+
+	-- Decai a taxa estimada e reavalia o loop de sucção 10x por segundo.
+	task.spawn(function()
+		while true do
+			task.wait(0.1)
+			suctionRate *= 0.75
+			updateSuction()
+		end
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("Sucking"):Connect(updateSuction)
 
 	local wasFull = false
 	local loaded = false
