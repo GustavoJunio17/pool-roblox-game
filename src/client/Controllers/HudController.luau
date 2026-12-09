@@ -202,30 +202,34 @@ function HudController.Start()
 	-- avisos: ícone por tipo de aviso, entrada deslizando de cima. A largura é medida
 	-- pelo texto (o mais longo é "Gemas insuficientes — pegue itens raros e faça missões"),
 	-- então nenhum aviso estoura o cartão.
-	local TOAST_ICONS = { -- [tipo do aviso] = { ícone desenhado, cor } (sem anotação: tupla não aceita `{ string, Color3 }` aqui)
-		Sold = { "coin", C.gold },
-		Cleared = { "droplet", C.aqua },
-		Rebirth = { "sparkle", C.purple },
-		StatueDrop = { "statue", C.gold },
-		StatueFused = { "statue", C.gold },
-		StatuePlaced = { "statue", C.gold },
-		StatueTaken = { "statue", C.gray },
-		Cosmetic = { "star", C.pink },
-		Team = { "paw", C.pink },
-		Boost = { "bolt", C.purple },
-		Daily = { "gem", C.aqua },
-		Mission = { "gem", C.aqua },
-		MissionDone = { "check", C.green },
-		PetLevel = { "star", C.pink },
-		ProductBought = { "gift", C.green },
-		PassBought = { "crown", C.gold },
-		Jackpot = { "coin", C.gold },
-		StarterPet = { "paw", C.pink },
-		TutorialDone = { "droplet", C.aqua },
-		GiftSent = { "gift", C.green },
-		GiftReceived = { "gift", C.green },
-		NoCoins = { "coin", C.red },
-		NoGems = { "gem", C.red },
+	-- [tipo do aviso] = { kind = ícone desenhado, color = cor }. Estrutura em vez
+	-- de tupla `{ string, Color3 }`: o verificador infere a tupla pela primeira
+	-- entrada e rejeita as outras (ver D-063).
+	type ToastIcon = { kind: string, color: Color3 }
+	local TOAST_ICONS: { [string]: ToastIcon } = {
+		Sold = { kind = "coin", color = C.gold },
+		Cleared = { kind = "droplet", color = C.aqua },
+		Rebirth = { kind = "sparkle", color = C.purple },
+		StatueDrop = { kind = "statue", color = C.gold },
+		StatueFused = { kind = "statue", color = C.gold },
+		StatuePlaced = { kind = "statue", color = C.gold },
+		StatueTaken = { kind = "statue", color = C.gray },
+		Cosmetic = { kind = "star", color = C.pink },
+		Team = { kind = "paw", color = C.pink },
+		Boost = { kind = "bolt", color = C.purple },
+		Daily = { kind = "gem", color = C.aqua },
+		Mission = { kind = "gem", color = C.aqua },
+		MissionDone = { kind = "check", color = C.green },
+		PetLevel = { kind = "star", color = C.pink },
+		ProductBought = { kind = "gift", color = C.green },
+		PassBought = { kind = "crown", color = C.gold },
+		Jackpot = { kind = "coin", color = C.gold },
+		StarterPet = { kind = "paw", color = C.pink },
+		TutorialDone = { kind = "droplet", color = C.aqua },
+		GiftSent = { kind = "gift", color = C.green },
+		GiftReceived = { kind = "gift", color = C.green },
+		NoCoins = { kind = "coin", color = C.red },
+		NoGems = { kind = "gem", color = C.red },
 	}
 	local toast = UI.card(gui, UDim2.fromOffset(400, 46), UDim2.new(0.5, 0, 0, 200))
 	toast.AnchorPoint = Vector2.new(0.5, 0)
@@ -241,17 +245,17 @@ function HudController.Start()
 	local function say(message: string, kind: string?)
 		noticeId += 1
 		local id = noticeId
-		local icon = TOAST_ICONS[kind or ""] or { "star", C.aqua }
-		if icon[1] ~= toastIconKind then
-			toastIconKind = icon[1]
+		local icon = TOAST_ICONS[kind or ""] or { kind = "star", color = C.aqua }
+		if icon.kind ~= toastIconKind then
+			toastIconKind = icon.kind
 			for _, child in toastIcon:GetChildren() do
 				if child:IsA("Frame") then
 					child:Destroy()
 				end
 			end
-			UI.icon(toastIcon, icon[1], 22, C.white, icon[2], UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
+			UI.icon(toastIcon, icon.kind, 22, C.white, icon.color, UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
 		end
-		toastIcon.BackgroundColor3 = icon[2]
+		toastIcon.BackgroundColor3 = icon.color
 		notice.Text = message
 		-- largura pelo texto medido (ícone + padding + margem), dentro de 300..600px
 		-- e de 86% da largura da tela

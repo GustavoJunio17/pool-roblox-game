@@ -76,11 +76,12 @@ local function flash(color: Color3)
 		gui.DisplayOrder = 9
 		gui.IgnoreGuiInset = true
 		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-		flashFrame = Instance.new("Frame")
-		flashFrame.Size = UDim2.fromScale(1, 1)
-		flashFrame.BorderSizePixel = 0
-		flashFrame.BackgroundTransparency = 1
-		flashFrame.Parent = gui
+		local frame = Instance.new("Frame") :: Frame
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BorderSizePixel = 0
+		frame.BackgroundTransparency = 1
+		frame.Parent = gui
+		flashFrame = frame
 	end
 	local frame = flashFrame :: Frame
 	frame.BackgroundColor3 = color
@@ -131,7 +132,7 @@ local function burstAt(color: Color3, amount: number, speed: number, position: V
 		anchor = base
 		position = base.Position
 	end
-	local scaled = math.max(1, math.floor(amount * scaleFor(position)))
+	local scaled = math.max(1, math.floor(amount * scaleFor(position :: Vector3)))
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Enabled = false
 	emitter.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
@@ -160,6 +161,39 @@ local function clearPosition(playerOrPosition: Player | Vector3?): Vector3?
 		return part and part.Position
 	end
 	return nil
+end
+
+-- Texto flutuante ("FASE COMPLETA!", "RARO!"...): nasce pequeno, cresce e sobe.
+-- Fica aqui em cima porque burstClear/burstStatue/burstFuse/burstMedal/burstRare
+-- chamam antes da definição — local declarado depois não existe para elas e a
+-- chamada quebra em jogo (ver D-063).
+local function floating(text: string, color: Color3)
+	local base = root()
+	if not base then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(240, 46)
+	gui.StudsOffset = Vector3.new(0, 3, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = base
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0
+	label.Text = text
+	label.Parent = gui
+	-- o texto nasce pequeno e cresce (pop), no mesmo gesto dos modais (Back)
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.5
+	scale.Parent = label
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	TweenService:Create(gui, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { StudsOffset = Vector3.new(0, 8, 0) }):Play()
+	Debris:AddItem(gui, 1.3)
 end
 
 -- Piscina limpa: chuva de confete colorida no jogador (ou no ponto dado), clarão
@@ -207,35 +241,6 @@ end
 function EffectsController.burstRare()
 	floating("RARO!", Color3.fromRGB(60, 255, 200))
 	burst(Color3.fromRGB(60, 255, 200), 40, 20)
-end
-
-local function floating(text: string, color: Color3)
-	local base = root()
-	if not base then
-		return
-	end
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(240, 46)
-	gui.StudsOffset = Vector3.new(0, 3, 0)
-	gui.AlwaysOnTop = true
-	gui.Adornee = base
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
-	label.Text = text
-	label.Parent = gui
-	-- o texto nasce pequeno e cresce (pop), no mesmo gesto dos modais (Back)
-	local scale = Instance.new("UIScale")
-	scale.Scale = 0.5
-	scale.Parent = label
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	TweenService:Create(gui, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { StudsOffset = Vector3.new(0, 8, 0) }):Play()
-	Debris:AddItem(gui, 1.3)
 end
 
 function EffectsController.Start()

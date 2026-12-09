@@ -252,7 +252,7 @@ end
 
 local function pedestalsPage(page: Frame): (any) -> ()
 	local list = UI.scroll(page, UDim2.new(1, 0, 1, 0), UDim2.new())
-	local rows: { { frame: Instance, view: (Model?) -> (), name: TextLabel, effect: TextLabel, take: TextButton } } = {}
+	local rows: { { frame: Frame, view: (Model?) -> (), name: TextLabel, effect: TextLabel, take: TextButton } } = {}
 	for slot = 1, Game.Statues.MaxSlots do
 		local row = UI.frame(list, UDim2.new(1, 0, 0, 96), UDim2.new(), C.card, 14)
 		row.LayoutOrder = slot

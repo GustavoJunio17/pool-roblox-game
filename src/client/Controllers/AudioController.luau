@@ -86,10 +86,11 @@ local function updateSuction()
 		suctionCreatedAt = os.clock()
 	end
 	local useCue = if suctionFallback then Audio.Cues.SuctionFallback or cue else cue
-	suctionSound.PlaybackSpeed = 0.9 + 0.25 * force
-	suctionSound.Volume = useCue.Volume * suctionVol * volumes.sfx / 8 -- 8 é o padrão
-	if not suctionSound.IsPlaying then
-		suctionSound:Play()
+	local sound = suctionSound :: Sound
+	sound.PlaybackSpeed = 0.9 + 0.25 * force
+	sound.Volume = useCue.Volume * suctionVol * volumes.sfx / 8 -- 8 é o padrão
+	if not sound.IsPlaying then
+		sound:Play()
 	end
 end
 

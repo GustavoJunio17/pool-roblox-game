@@ -138,7 +138,7 @@ local function variantsPage(page: Frame): (any) -> ()
 			rowTexts(f, v.Id .. " · x" .. v.Mult, if got then "✓ coletado" else "Falta",
 				if got then C.green else C.muted,
 				if v.Id == "Festiva" then "Só durante eventos — 2 células por evento"
-				elseif v.Chance > 0 then string.format("Célula mutada em qualquer piscina (~%s%% das células)", string.format("%g", v.Chance * 100):gsub("%.", ","))
+				elseif v.Chance > 0 then string.format("Célula mutada em qualquer piscina (~%s%% das células)", (string.gsub(string.format("%g", v.Chance * 100), "%.", ",")))
 				else "Célula mutada em qualquer piscina")
 		end
 		order += 1

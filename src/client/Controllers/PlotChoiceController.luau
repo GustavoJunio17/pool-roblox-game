@@ -18,7 +18,6 @@ local UI = require(script.Parent.Parent.Lib.UI)
 local PlotChoiceController = {}
 
 local C = UI.Colors
-local me = Players.LocalPlayer
 
 local window = UI.modal("PlotChoice", "Escolha sua piscina", 600, 480, C.blue, "home")
 local body = window.body

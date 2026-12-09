@@ -35,7 +35,7 @@ local function rewardText(reward: any): string
 	if reward.pet then
 		local id, tier = string.match(reward.pet, "^(.+):(%d+)$")
 		local grade = GRADE_NAMES[(tonumber(tier) or 0) + 1] or ""
-		local name = if grade ~= "" then string.format("%s %s", id, grade) else (id or reward.pet)
+		local name = if grade ~= "" then string.format("%s %s", id or reward.pet, grade) else (id or reward.pet)
 		return "Pet " .. name
 	end
 	return string.format("%d gemas", reward.gems or 0)
