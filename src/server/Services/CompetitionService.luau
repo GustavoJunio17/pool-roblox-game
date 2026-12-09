@@ -17,9 +17,20 @@ local active: any = nil -- definição do evento em andamento
 local scores: { [Player]: number } = {}
 local records: { [number]: number } = {} -- fase -> melhor tempo neste servidor
 local payRace: ((Player, number, number) -> ())? = nil
+local eventStartListener: ((definition: any) -> ())? = nil
 
 function CompetitionService.SetRacePayer(payer: (Player, number, number) -> ())
 	payRace = payer
+end
+
+-- Chamado quando um evento COMEÇA (v0.18.0: o GameService aplica as mutações
+-- Festiva nas piscinas). Não é chamado quando o evento termina.
+function CompetitionService.SetEventStartListener(listener: (definition: any) -> ())
+	eventStartListener = listener
+end
+
+function CompetitionService.IsEventRunning(): boolean
+	return active ~= nil
 end
 
 function CompetitionService.CollectMultiplier(): number
@@ -88,6 +99,9 @@ function CompetitionService.Start()
 			end
 			active = nowActive
 			table.clear(scores)
+			if nowActive and eventStartListener then
+				eventStartListener(nowActive)
+			end
 		end
 
 		local top = {}

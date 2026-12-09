@@ -2,6 +2,7 @@
 -- Dono do estado de cada jogador. A cada tick: coleta (se estiver na própria piscina), venda
 -- (se estiver na área de venda), troca de fase. A posição vem do personagem no servidor.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = require(ReplicatedStorage.Shared.Config.Game)
@@ -24,6 +25,9 @@ local GameService = {}
 
 local states: { [Player]: GameRules.State } = {}
 local rareTimers: { [Player]: number } = {}
+local mutationTimers: { [Player]: number } = {} -- respawn de mutação (v0.18.0)
+local giftCooldowns: { [Player]: number } = {} -- presente: 10 s por remetente
+local jackpotCooldowns: { [Player]: number } = {} -- anúncio de jackpot: 30 s por jogador
 local passes: { [Player]: { [string]: boolean } } = {} -- pode chegar antes do perfil
 local saving: { [Player]: boolean } = {} -- perfil ligado ao banco de dados
 local milestones: { [Player]: { missions: number, levels: number, team: string } } = {}
@@ -38,6 +42,28 @@ for _, def in Game.Upgrades do
 	table.insert(upgradeIds, def.Id)
 end
 
+-- Quem o jogador está visitando (v0.18.0): dono, fase e rebirths do lote visitado,
+-- para o HUD mostrar "Visitando a piscina de X". Nil se não está visitando.
+local function visitingInfo(player: Player, state: GameRules.State): any?
+	local index = state.visiting
+	if not index then
+		return nil
+	end
+	for _, entry in PlotService.PlotStates() do
+		if entry.index == index then
+			local owner = Players:GetPlayerByUserId(entry.userId)
+			local ownerState = owner and states[owner]
+			return {
+				plot = index,
+				owner = if owner then owner.DisplayName else "Jogador",
+				phase = if ownerState then ownerState.phase else 1,
+				rebirths = if ownerState then ownerState.rebirths else 0,
+			}
+		end
+	end
+	return nil
+end
+
 local function sendState(player: Player, state: GameRules.State)
 	TestMode.topUp(state)
 	Net.FireClient("State", player, {
@@ -47,6 +73,8 @@ local function sendState(player: Player, state: GameRules.State)
 		carried = state.carried,
 		phase = state.phase,
 		rebirths = state.rebirths,
+		friends = state.friends,
+		visiting = visitingInfo(player, state),
 		upgrades = state.upgrades,
 		remaining = state.pool.remaining,
 		total = state.pool.total,
@@ -82,7 +110,9 @@ end
 local function sendPool(player: Player, state: GameRules.State)
 	local index = PlotService.IndexOf(player)
 	if index then
-		PlotService.SetPool(index, state.pool.shape, state.pool.cells, Rules.phaseDepth(state.phase, state.rebirths))
+		-- a profundidade é a do TAMANHO da piscina, não a da fase: a piscina de treino
+		-- (200 itens) é rasa, a fase 1 normal é funda (v0.18.0)
+		PlotService.SetPool(index, state.pool.shape, state.pool.cells, Rules.poolDepthFor(state.pool.total, state.phase, state.rebirths))
 	end
 	Net.FireClient("PoolFull", player, {
 		plot = index,
@@ -91,7 +121,9 @@ local function sendPool(player: Player, state: GameRules.State)
 		shape = state.pool.shape,
 		gridSize = state.pool.cells,
 		total = state.pool.total,
+		depth = Rules.poolDepthFor(state.pool.total, state.phase, state.rebirths),
 		counts = state.pool.counts,
+		mutations = state.pool.mutations,
 	})
 end
 
@@ -201,6 +233,29 @@ local function refresh(player: Player, state: GameRules.State)
 	announce(player, state)
 end
 
+-- Bônus de amigos (v0.18.0): conta, para cada jogador, quantos amigos estão no
+-- servidor agora. IsFriendsWith pode falhar (rede); falha = não conta. Roda fora do
+-- tick (entrada/saída de jogador), e só atualiza quem mudou.
+local function refreshFriends()
+	for player, state in states do
+		local count = 0
+		for other in states do
+			if other ~= player then
+				local ok, friends = pcall(function()
+					return player:IsFriendsWith(other.UserId)
+				end)
+				if ok and friends then
+					count += 1
+				end
+			end
+		end
+		if count ~= state.friends then
+			state.friends = count
+			refresh(player, state)
+		end
+	end
+end
+
 function GameService.Get(player: Player): GameRules.State?
 	return states[player]
 end
@@ -261,14 +316,19 @@ function GameService.Attach(player: Player, state: GameRules.State, saves: boole
 	applySpeed(player)
 	sendPool(player, state)
 	refresh(player, state)
+	task.spawn(refreshFriends)
 end
 
 function GameService.Detach(player: Player)
 	states[player] = nil
 	rareTimers[player] = nil
+	mutationTimers[player] = nil
+	giftCooldowns[player] = nil
+	jackpotCooldowns[player] = nil
 	passes[player] = nil
 	milestones[player] = nil
 	saving[player] = nil
+	task.spawn(refreshFriends)
 end
 
 local function step(player: Player, state: GameRules.State, dt: number)
@@ -295,6 +355,20 @@ local function step(player: Player, state: GameRules.State, dt: number)
 		changedState = Rules.spawnRare(state, random) or changedState
 	end
 
+	-- Mutação nova de tempos em tempos (v0.18.0): mais rápido durante evento. O
+	-- cliente recebe o mapa novo e pinta a célula.
+	mutationTimers[player] = (mutationTimers[player] or 0) + dt
+	local mutationInterval = if CompetitionService.IsEventRunning()
+		then Game.Mutations.EventRespawnSeconds
+		else Game.Mutations.RespawnSeconds
+	if mutationTimers[player] >= mutationInterval then
+		mutationTimers[player] = 0
+		if Rules.spawnMutation(state, random) then
+			changedState = true
+			Net.FireClient("PoolMutations", player, state.pool.mutations)
+		end
+	end
+
 	local function sendDelta(changed: { number }, fromPets: boolean)
 		local delta: { number } = {} -- pares (índice, contagem)
 		for _, cell in changed do
@@ -308,6 +382,13 @@ local function step(player: Player, state: GameRules.State, dt: number)
 	if helped > 0 then
 		changedState = true
 		sendDelta(helpedCells, true)
+	end
+
+	-- Coletor Automático (rebirth 3, v0.18.0): coleta sozinho, mesmo longe da piscina
+	local autoTaken, autoCells = Rules.autoCollect(state, dt, random)
+	if autoTaken > 0 then
+		changedState = true
+		sendDelta(autoCells, true)
 	end
 
 	local sucking = false
@@ -326,7 +407,7 @@ local function step(player: Player, state: GameRules.State, dt: number)
 			vacuumNear = PoolRules.vacuumNear(state.pool, lx, lz, Rules.stat(state, "Range") + 6, Rules.freeSpace(state))
 		end
 		local boost = CompetitionService.CollectMultiplier()
-		local taken, changed = Rules.collect(state, position.X - plot.x, position.Z - plot.z, dt * boost)
+		local taken, changed, top = Rules.collect(state, position.X - plot.x, position.Z - plot.z, dt * boost)
 		sucking = taken > 0
 		if taken > 0 then
 			CompetitionService.AddCollected(player, taken, Rules.rate(state))
@@ -336,6 +417,21 @@ local function step(player: Player, state: GameRules.State, dt: number)
 				state.tutorial = Tutorial.advance(state.tutorial, "full")
 			end
 			sendDelta(changed, false)
+			-- Jackpot (v0.18.0): uma coleta com bastante valor mutado anuncia para o
+			-- servidor inteiro. O teto escala com o valor do item da fase, e há um
+			-- cooldown de 30 s por jogador para não virar spam.
+			if top and top.value >= Game.Mutations.JackpotValue * Rules.itemValue(state.phase, state.rebirths) then
+				local now = os.clock()
+				if not jackpotCooldowns[player] or now - jackpotCooldowns[player] >= 30 then
+					jackpotCooldowns[player] = now
+					Net.FireAll("Notice", "Jackpot", {
+						userId = player.UserId,
+						name = player.DisplayName,
+						variant = top.variant,
+						value = top.value,
+					})
+				end
+			end
 		end
 
 		for _, got in Rules.grabRares(state, position.X - plot.x, position.Z - plot.z) do
@@ -352,6 +448,11 @@ local function step(player: Player, state: GameRules.State, dt: number)
 				changedState = true
 				state.tutorial = Tutorial.advance(state.tutorial, "sold")
 				Net.FireClient("Notice", player, "Sold", gained)
+				-- Ovo grátis da primeira venda (v0.18.0): garantido, sem gemas, uma vez só
+				local starter = Rules.grantStarterPet(state, random())
+				if starter then
+					Net.FireClient("Notice", player, "StarterPet", starter)
+				end
 			end
 		end
 	end
@@ -370,15 +471,22 @@ local function step(player: Player, state: GameRules.State, dt: number)
 	if clear then
 		changedState = true
 		-- tira o jogador do fundo antes de a piscina encher de novo
+		state.visiting = nil
 		PlotService.TeleportHome(player)
 		sendPool(player, state)
 		Net.FireClient("Notice", player, "Cleared", clear.bonus + clear.medalBonus)
-		if clear.statue then
-			-- o Hud mostra o aviso, o AudioController toca "StatueDrop" e o
-			-- EffectsController faz o burst com a cor da raridade
-			Net.FireClient("Notice", player, "StatueDrop", clear.statue)
+		if clear.tutorial then
+			-- a piscina de treino virou a fase 1 normal: sem medalha, recorde, estátua
+			-- ou competição — só o aviso de que agora é a piscina de verdade
+			Net.FireClient("Notice", player, "TutorialDone", clear.bonus)
+		else
+			if clear.statue then
+				-- o Hud mostra o aviso, o AudioController toca "StatueDrop" e o
+				-- EffectsController faz o burst com a cor da raridade
+				Net.FireClient("Notice", player, "StatueDrop", clear.statue)
+			end
+			CompetitionService.ReportClear(player, clear)
 		end
-		CompetitionService.ReportClear(player, clear)
 	end
 
 	if changedState then
@@ -394,7 +502,8 @@ local function summary(): { any }
 			local fraction = state.pool.remaining / state.pool.total
 			table.insert(list, { plot = index, userId = player.UserId, phase = state.phase, rebirths = state.rebirths, fraction = fraction })
 			local cleared = math.floor((1 - fraction) * 100)
-			PlotService.SetSign(index, string.format("%s\nFase %d · %d%% limpa", player.DisplayName, state.phase, cleared))
+			PlotService.SetSign(index, string.format("%s\nFase %d · %d%% limpa%s", player.DisplayName, state.phase, cleared,
+				if state.rebirths > 0 then " · R" .. state.rebirths else ""))
 		end
 	end
 	return list
@@ -415,6 +524,16 @@ end
 
 function GameService.Init()
 	CompetitionService.SetRacePayer(payRace)
+	-- Quando um evento começa (v0.18.0), ele aplica mutações Festiva nas piscinas de
+	-- todo mundo — é o "clima" que deixa as bolinhas mais valiosas por um tempo.
+	CompetitionService.SetEventStartListener(function(_definition: any)
+		for player, state in states do
+			local applied = Rules.applyEventMutations(state, random)
+			if #applied > 0 then
+				Net.FireClient("PoolMutations", player, state.pool.mutations)
+			end
+		end
+	end)
 	Net.OnServerEvent("RequestState", function(player: Player)
 		local state = states[player]
 		if state then
@@ -444,10 +563,11 @@ function GameService.Init()
 		local state = states[player]
 		if state and Rules.rebirth(state) then
 			applySpeed(player)
+			state.visiting = nil
 			PlotService.TeleportHome(player)
 			sendPool(player, state)
 			refresh(player, state)
-			Net.FireClient("Notice", player, "Rebirth", state.rebirths)
+			Net.FireClient("Notice", player, "Rebirth", { count = state.rebirths, unlocks = Rules.rebirthUnlocks(state) })
 		end
 	end)
 
@@ -457,6 +577,7 @@ function GameService.Init()
 		if states[player] and index and character then
 			local position = character:GetPivot().Position
 			if Layout.isAway(Game, index, position.X, position.Z) then
+				states[player].visiting = nil
 				PlotService.TeleportHome(player)
 			end
 		end
@@ -493,6 +614,61 @@ function GameService.Init()
 		if states[player] and player.Character then
 			PlotService.TeleportPlaza(player)
 		end
+	end)
+
+	-- Presente de pet (v0.18.0): transfere uma cópia do remetente para outro jogador
+	-- no servidor, com o XP. Não é troca nem venda: o pet sai de um inventário e entra
+	-- no outro. Cooldown de 10 s por remetente (anti-spam).
+	Net.OnServerEvent("GiftPet", function(player: Player, rawTarget: any, rawKey: any)
+		local state = states[player]
+		if not state or not Rules.Social then
+			return
+		end
+		local now = os.clock()
+		if giftCooldowns[player] and now - giftCooldowns[player] < 10 then
+			return
+		end
+		local target = if type(rawTarget) == "number" then Players:GetPlayerByUserId(rawTarget) else nil
+		local targetState = target and states[target]
+		local key = if type(rawKey) == "string" and Rules.Pets.valid(rawKey) then rawKey else nil
+		if not targetState or target == player or not key then
+			return
+		end
+		if Rules.Social.giftPet(Rules.Pets, state.pets, state.equipped, targetState.pets, key) then
+			giftCooldowns[player] = now
+			refresh(player, state)
+			refresh(target, targetState)
+			Net.FireClient("Notice", player, "GiftSent", key)
+			Net.FireClient("Notice", target, "GiftReceived", key)
+		end
+	end)
+
+	-- Visita à piscina de outro jogador (v0.18.0): teleporta para o lote dele, sem
+	-- perder o próprio. A visita não para a própria piscina: os pets continuam
+	-- coletando, e "Voltar à minha piscina" traz de volta. Sem roubo: visitar é só
+	-- ver o jardim e a piscina do outro (o roubo fica para um evento opt-in depois).
+	Net.OnServerEvent("VisitPlot", function(player: Player, rawIndex: any)
+		local state = states[player]
+		local index = Validate.integer(rawIndex, 1, Game.Server.Plots)
+		if not state or not index then
+			return
+		end
+		local myIndex = PlotService.IndexOf(player)
+		if not myIndex or myIndex == index then
+			return
+		end
+		local owner: Player? = nil
+		for _, entry in PlotService.PlotStates() do
+			if entry.index == index then
+				owner = Players:GetPlayerByUserId(entry.userId)
+			end
+		end
+		if not owner then
+			return
+		end
+		state.visiting = index
+		PlotService.TeleportVisit(player, index)
+		refresh(player, state)
 	end)
 
 	-- sai do fundo do próprio poço para a entrada da piscina

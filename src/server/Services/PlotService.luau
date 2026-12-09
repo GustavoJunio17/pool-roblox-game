@@ -304,12 +304,30 @@ function PlotService.SetSign(index: number, text: string)
 	signs[index].Text = text
 end
 
+-- Nasce de frente para a piscina (v0.18.0): quem entra vê as bolinhas, não a cerca.
+-- O nascimento fica ao lado da área de venda; o olhar vai para o centro da piscina.
+local function spawnCFrame(index: number): CFrame
+	local plot = Layout.plot(Game, index)
+	local at = spawns[index].Position + Vector3.new(0, 4, 0)
+	return CFrame.lookAt(at, Vector3.new(plot.x, at.Y, plot.z))
+end
+
 -- Leva o personagem de volta ao ponto de nascimento do próprio terreno.
 function PlotService.TeleportHome(player: Player)
 	local index = Plots.indexOf(alloc, player)
 	local character = player.Character
 	if index and character then
-		character:PivotTo(spawns[index].CFrame + Vector3.new(0, 4, 0))
+		character:PivotTo(spawnCFrame(index))
+	end
+end
+
+-- Visita a piscina de outro jogador (v0.18.0): teleporta para o nascimento do lote
+-- dele, de frente para a piscina dele. Não muda o RespawnLocation: a visita é
+-- temporária, e "Voltar à minha piscina" traz de volta.
+function PlotService.TeleportVisit(player: Player, index: number)
+	local character = player.Character
+	if character and spawns[index] then
+		character:PivotTo(spawnCFrame(index))
 	end
 end
 
@@ -346,7 +364,7 @@ function PlotService.TryClaim(player: Player, index: number): boolean
 	signs[claimed].Text = player.DisplayName
 	local character = player.Character
 	if character then
-		character:PivotTo(spawns[claimed].CFrame + Vector3.new(0, 4, 0))
+		character:PivotTo(spawnCFrame(claimed))
 	end
 	broadcastPlots()
 	return true
