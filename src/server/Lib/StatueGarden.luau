@@ -18,7 +18,6 @@ local DARK = Color3.fromRGB(55, 60, 80)
 local GOLD = Color3.fromRGB(255, 200, 50)
 local CREAM = Color3.fromRGB(255, 240, 190)
 local RED = Color3.fromRGB(230, 75, 70)
-local BLUE = Color3.fromRGB(55, 135, 235)
 local PINK = Color3.fromRGB(255, 120, 185)
 local PURPLE = Color3.fromRGB(165, 100, 240)
 local FLOWERS = { RED, GOLD, PINK, PURPLE, WHITE }
