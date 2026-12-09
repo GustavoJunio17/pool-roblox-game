@@ -211,7 +211,7 @@ local zoneThemes: { ZoneTheme } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.21.0" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.21.1" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
