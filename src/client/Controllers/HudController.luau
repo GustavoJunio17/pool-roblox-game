@@ -215,6 +215,8 @@ function HudController.Start()
 		StatuePlaced = { kind = "statue", color = C.gold },
 		StatueTaken = { kind = "statue", color = C.gray },
 		Cosmetic = { kind = "star", color = C.pink },
+		Decorated = { kind = "star", color = C.green },
+		Owned = { kind = "star", color = C.gray },
 		Team = { kind = "paw", color = C.pink },
 		Boost = { kind = "bolt", color = C.purple },
 		Daily = { kind = "gem", color = C.aqua },
@@ -281,8 +283,9 @@ function HudController.Start()
 	Net.OnClientEvent("State", function(s: any)
 		Players.LocalPlayer:SetAttribute("Ready", true) -- a tela de carregamento espera por isto
 		local theme = Rules.theme(s.phase)
-		title.Text = string.format("Fase %d · %s%s", s.phase, theme.Name,
-			if s.rebirths > 0 then " · Rebirth " .. s.rebirths else "")
+		title.Text = string.format("Fase %d · %s%s%s", s.phase, theme.Name,
+			if s.rebirths > 0 then " · Rebirth " .. s.rebirths else "",
+			if s.charm and s.charm > 0 then " · Charme +" .. s.charm .. "%" else "")
 		if s.visiting then
 			visit.Text = string.format("Visitando: %s · Fase %d%s", s.visiting.owner, s.visiting.phase,
 				if s.visiting.rebirths > 0 then " · R" .. s.visiting.rebirths else "")
@@ -407,6 +410,12 @@ function HudController.Start()
 		end,
 		Cosmetic = function()
 			return "Visual trocado!"
+		end,
+		Decorated = function(v)
+			return "Enfeite comprado: " .. v .. "!"
+		end,
+		Owned = function()
+			return "Você já tem este enfeite"
 		end,
 		Team = function()
 			return "Time de pets atualizado!"

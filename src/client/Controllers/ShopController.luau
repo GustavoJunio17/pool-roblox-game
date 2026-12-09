@@ -23,6 +23,7 @@ local C = UI.Colors
 local PASS_ICONS: { [string]: string } = { Backpack = "bag", Sell = "coin", PetSlot = "paw", Turbo = "swirl", Vip = "crown", Collector = "statue" }
 local PRODUCT_ICONS: { [string]: string } = { CoinsSmall = "coin", CoinsBig = "chest", CoinsHuge = "chest", Party = "gift", PetWhale = "droplet", PetDragon = "star", StatueLegendaryCollector = "statue" }
 local BOOST_TINTS: { [string]: Color3 } = { Coins = C.gold, Turbo = C.aqua, Bag = C.orange, Luck = C.green }
+local DECOR_ICONS: { [string]: string } = { Torch = "swirl", Lounger = "star", FirePit = "gift", Deck = "home", MiniPool = "droplet", Spa = "chest" }
 
 local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -305,14 +306,63 @@ local function productsPage(page: Frame)
 	end)
 end
 
+local function decorPage(page: Frame)
+	local list = UI.scroll(page, UDim2.new(1, 0, 1, -24), UDim2.new())
+	local note = UI.label(page, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20), 12, C.muted)
+	note.Text = "Cada enfeite soma +2% no valor de venda, até +10%."
+	UI.fitText(note, 10)
+
+	local owned: { [string]: boolean } = {}
+	local coins = 0
+	local charm = 0
+	local buttons: { [string]: TextButton } = {}
+
+	local function render()
+		local count = 0
+		for _, item in Game.Decorations do
+			if owned[item.Id] then
+				count += 1
+			end
+		end
+		note.Text = string.format("Charme: +%d%% nas vendas · %d/%d enfeites", charm, count, #Game.Decorations)
+		for _, item in Game.Decorations do
+			local b = buttons[item.Id]
+			if owned[item.Id] then
+				b.Text = "✓ Seu"
+				b.BackgroundColor3 = C.aqua
+			else
+				b.Text = "$ " .. Format.compact(item.Price)
+				UI.setAfford(b, coins >= item.Price, C.green)
+			end
+		end
+	end
+
+	for i, item in Game.Decorations do
+		buttons[item.Id] = robuxRow(list, i, DECOR_ICONS[item.Id] or "star", C.green, item.Name, item.Description, function()
+			if not owned[item.Id] then
+				Net.FireServer("BuyDecoration", item.Id)
+			end
+		end)
+	end
+	render()
+
+	Net.OnClientEvent("State", function(s: any)
+		owned = s.decorations or {}
+		coins = s.coins
+		charm = s.charm or 0
+		render()
+	end)
+end
+
 function ShopController.Start()
 	local window = UI.modal("Shop", "Loja", 580, 430, C.orange, "cart")
 	UI.menuButton(3, "cart", "Loja", C.orange, window.toggle)
-	local pages = UI.tabs(window.body, { "Passes", "Produtos", "Impulsos", "Visuais" }, C.orange)
+	local pages = UI.tabs(window.body, { "Passes", "Produtos", "Impulsos", "Visuais", "Decoração" }, C.orange)
 	passesPage(pages[1])
 	productsPage(pages[2])
 	boostsPage(pages[3])
 	visualsPage(pages[4])
+	decorPage(pages[5])
 end
 
 return ShopController
