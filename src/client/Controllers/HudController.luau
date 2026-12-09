@@ -150,6 +150,12 @@ function HudController.Start()
 	alertText.Text = "MOCHILA CHEIA! Vá vender"
 	UI.fitText(alertText, 11)
 
+	-- faixa de visita (v0.18.0): aparece quando está na piscina de outro jogador
+	local visit = UI.label(top, UDim2.new(1, 0, 0, 22), UDim2.new(), 14, C.purple, UI.Title)
+	visit.LayoutOrder = 5
+	visit.Visible = false
+	UI.fitText(visit, 11)
+
 	-- atalhos no centro de baixo
 	local up = UI.button(gui, UDim2.fromOffset(170, 48), UDim2.new(0.5, 0, 1, -150), C.green, function()
 		Net.FireServer("GoUp")
@@ -213,6 +219,11 @@ function HudController.Start()
 		PetLevel = { "star", C.pink },
 		ProductBought = { "gift", C.green },
 		PassBought = { "crown", C.gold },
+		Jackpot = { "coin", C.gold },
+		StarterPet = { "paw", C.pink },
+		TutorialDone = { "droplet", C.aqua },
+		GiftSent = { "gift", C.green },
+		GiftReceived = { "gift", C.green },
 		NoCoins = { "coin", C.red },
 		NoGems = { "gem", C.red },
 	}
@@ -266,7 +277,15 @@ function HudController.Start()
 	Net.OnClientEvent("State", function(s: any)
 		Players.LocalPlayer:SetAttribute("Ready", true) -- a tela de carregamento espera por isto
 		local theme = Rules.theme(s.phase)
-		title.Text = string.format("Fase %d · %s", s.phase, theme.Name)
+		title.Text = string.format("Fase %d · %s%s", s.phase, theme.Name,
+			if s.rebirths > 0 then " · Rebirth " .. s.rebirths else "")
+		if s.visiting then
+			visit.Text = string.format("Visitando: %s · Fase %d%s", s.visiting.owner, s.visiting.phase,
+				if s.visiting.rebirths > 0 then " · R" .. s.visiting.rebirths else "")
+			visit.Visible = true
+		else
+			visit.Visible = false
+		end
 		setPool(1 - s.remaining / s.total, string.format("Faltam %s %s", Format.full(s.remaining), theme.Item))
 		coins.Text = Format.compact(s.coins)
 		gems.Text = Format.full(s.gems)
@@ -310,7 +329,36 @@ function HudController.Start()
 			return "PISCINA LIMPA! Bônus de $ " .. Format.compact(v or 0)
 		end,
 		Rebirth = function(v)
+			if type(v) == "table" then
+				local unlock = ""
+				if type(v.unlocks) == "table" and #v.unlocks > 0 then
+					local names = {}
+					for _, u in v.unlocks do
+						table.insert(names, u.Description or u.Name)
+					end
+					unlock = " Desbloqueou: " .. table.concat(names, " · ")
+				end
+				return "REBIRTH " .. tostring(v.count or v) .. "!" .. unlock
+			end
 			return "REBIRTH " .. tostring(v) .. "!"
+		end,
+		Jackpot = function(v)
+			return string.format("JACKPOT! %s tirou %s (+$ %s)", v.name or "Alguém", v.variant or "Dourada", Format.compact(v.value or 0))
+		end,
+		StarterPet = function(v)
+			local id = if type(v) == "string" then Rules.Pets.parse(v) else "Pet"
+			return "Pet grátis! " .. id .. " entrou para o time"
+		end,
+		TutorialDone = function()
+			return "Piscina de treino limpa! Agora é a de verdade"
+		end,
+		GiftSent = function(v)
+			local id = if type(v) == "string" then Rules.Pets.parse(v) else "Pet"
+			return "Você presenteou um " .. id .. "!"
+		end,
+		GiftReceived = function(v)
+			local id = if type(v) == "string" then Rules.Pets.parse(v) else "Pet"
+			return "Você ganhou um " .. id .. " de presente!"
 		end,
 		StatueDrop = function(v)
 			return string.format("Nova estátua: %s (%s)!", v.id, v.rarity)

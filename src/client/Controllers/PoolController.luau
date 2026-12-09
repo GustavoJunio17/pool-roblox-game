@@ -52,6 +52,7 @@ local mask: { { boolean } } = {}
 local drawn: { { [number]: BasePart } } = {} -- drawn[coluna][nível]
 local supports: { BasePart } = {}
 local theme: any = nil
+local mutations: { [number]: string } = {} -- célula mutada -> variante (v0.18.0)
 local origin = Vector3.zero -- centro da piscina, na altura do fundo
 local others: { [number]: BasePart } = {}
 local myPlot: number? = nil
@@ -80,6 +81,38 @@ local function isActive(cell: number): boolean
 	return PoolShapes.contains(mask, col, row)
 end
 
+-- Cor da variante de uma célula mutada, ou nil.
+local function mutationColor(cell: number): Color3?
+	local id = mutations[cell]
+	if not id then
+		return nil
+	end
+	for _, v in Game.Mutations.Variants do
+		if v.Id == id then
+			return Color3.fromRGB(v.Color[1], v.Color[2], v.Color[3])
+		end
+	end
+	return nil
+end
+
+-- Cor do enchimento de uma coluna: mutada brilha na cor da variante, normal é a cor
+-- do tema escurecida. Chamado ao montar a piscina e quando a mutação muda.
+local function tintFiller(cell: number)
+	local filler = fillers[cell]
+	if not filler then
+		return
+	end
+	local mc = mutationColor(cell)
+	if mc then
+		filler.Color = mc
+		filler.Material = Enum.Material.Neon
+	else
+		local rgb = theme.Colors[(cell * 7 + cell // cells) % #theme.Colors + 1]
+		filler.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(Color3.new(0, 0, 0), 0.2)
+		filler.Material = Enum.Material.SmoothPlastic
+	end
+end
+
 -- Onde descansa o item do nível `level` da coluna.
 local function slot(cell: number, level: number, rng: Random): Vector3
 	local x, z = PoolRules.cellCenter(grid, cell)
@@ -93,10 +126,17 @@ local function slot(cell: number, level: number, rng: Random): Vector3
 end
 
 -- Cada posição (coluna, nível) nasce sempre com a mesma cor, formato e jeito.
+-- Célula mutada nasce na cor da variante e brilhando: é para ver de longe.
 local function createItem(cell: number, level: number): BasePart
 	local rng = Random.new(cell * 1000 + level)
 	local position = slot(cell, level, rng)
-	return Items.create(folder, theme, position, DIAMETER, rng)
+	local item = Items.create(folder, theme, position, DIAMETER, rng)
+	local mc = mutationColor(cell)
+	if mc then
+		item.Color = mc
+		item.Material = Enum.Material.Neon
+	end
+	return item
 end
 
 local function forget(item: BasePart)
@@ -204,6 +244,30 @@ local function redraw(cell: number, budget: number): number
 	return budget
 end
 
+-- Repinta uma coluna quando a mutação dela muda: mutação nova pinta as bolinhas que
+-- já estão desenhadas; mutação que sumiu recria as bolinhas com a cor do tema (a cor
+-- original não volta sozinha, ela é sorteada por célula/nível).
+local function tintCell(cell: number)
+	tintFiller(cell)
+	local list = drawn[cell]
+	if not list then
+		return
+	end
+	local mc = mutationColor(cell)
+	if mc then
+		for _, ball in list do
+			ball.Color = mc
+			ball.Material = Enum.Material.Neon
+		end
+	else
+		for level, ball in list do
+			ball:Destroy()
+			list[level] = nil
+		end
+		redraw(cell, 0)
+	end
+end
+
 local function clearOwn()
 	folder:ClearAllChildren()
 	table.clear(drawn)
@@ -217,11 +281,13 @@ end
 
 local function buildOwn(data: any)
 	theme = Rules.theme(data.phase)
+	mutations = data.mutations or {}
 	shape = data.shape or "Quadrada"
 	cells = data.gridSize or Game.Pool.Cells
 	mask = PoolShapes.mask(shape, cells)
 	grid = PoolRules.new(cells, SIZE, 0, shape)
-	local depth = Rules.phaseDepth(data.phase, data.rebirths or 0)
+	-- a profundidade vem do TAMANHO da piscina: a de treino é rasa (v0.18.0)
+	local depth = data.depth or Rules.phaseDepth(data.phase, data.rebirths or 0)
 	renderUnit = Rules.renderUnit(data.phase, data.rebirths or 0)
 	local plot = Layout.plot(Game, data.plot)
 	local key = string.format("%d:%d:%d:%s:%d", data.plot, data.phase, data.total, shape, cells)
@@ -250,19 +316,24 @@ local function buildOwn(data: any)
 			support.Parent = folder
 			supports[cell] = support
 
-			-- cor do tema escurecida, variando por coluna: parece mais item na sombra
-			local rgb = theme.Colors[(cell * 7 + cell // cells) % #theme.Colors + 1]
+			-- o enchimento escuro tampa a fresta por baixo; mutada, brilha na cor da variante
 			local filler = decoration()
 			filler.Name = "Filler"
-			filler.Material = Enum.Material.SmoothPlastic
-			filler.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(Color3.new(0, 0, 0), 0.2)
 			filler.Transparency = 1
 			filler.Parent = folder
 			fillers[cell] = filler
+			tintFiller(cell)
 		end
 	end
 	for cell = 1, cells * cells do
 		redraw(cell, 0)
+	end
+	-- as mutações podem ter mudado desde a última montagem com a mesma chave
+	-- (o mapa novo veio no PoolFull): repinta as células mutadas
+	for cell in mutations do
+		if isActive(cell) then
+			tintCell(cell)
+		end
 	end
 	-- piscina recém-montada: os apoios já nascem no lugar
 	for support, y in settling do
@@ -281,6 +352,12 @@ local function onDelta(delta: { number }, fromPets: boolean)
 		local cell = delta[i]
 		items[cell] = delta[i + 1]
 		counts[cell] = math.ceil(delta[i + 1] / renderUnit)
+		-- a mutação some com os últimos itens da célula (regra do servidor): limpa
+		-- aqui para as bolinhas que escorrerem para cá depois não nascerem douradas
+		if delta[i + 1] == 0 and mutations[cell] then
+			mutations[cell] = nil
+			tintFiller(cell)
+		end
 		table.insert(changed, cell)
 	end
 	-- a coleta dos pets não manda bolinhas voando até você
@@ -526,6 +603,25 @@ function PoolController.Start()
 	end)
 	Net.OnClientEvent("PoolDelta", onDelta)
 	Net.OnClientEvent("PoolFlow", onFlow)
+	-- Mutações novas (respawn ou evento): repinta as células que mudaram.
+	Net.OnClientEvent("PoolMutations", function(data: any)
+		if not myPlot or type(data) ~= "table" then
+			return
+		end
+		local changed: { [number]: boolean } = {}
+		for cell in mutations do
+			changed[cell] = true
+		end
+		mutations = data
+		for cell in mutations do
+			changed[cell] = true
+		end
+		for cell in changed do
+			if isActive(cell) then
+				tintCell(cell)
+			end
+		end
+	end)
 	RunService.Heartbeat:Connect(function(dt: number)
 		animateSupports(dt)
 		animateRolls(dt)

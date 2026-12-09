@@ -304,6 +304,30 @@ function EffectsController.Start()
 			floating("REBIRTH!", Color3.fromRGB(230, 90, 255))
 			burst(Color3.fromRGB(230, 90, 255), 120, 40)
 			task.delay(0.4, burst, Color3.fromRGB(255, 215, 50), 60, 30)
+		elseif kind == "Jackpot" then
+			-- o servidor avisa todo mundo; só quem tirou vê o burst.
+			if type(amount) == "table" then
+				floating(string.format("JACKPOT! %s: %s +$ %s",
+					amount.name or "Alguém", amount.variant or "Dourada", Format.compact(amount.value or 0)), gold)
+				if amount.userId == Players.LocalPlayer.UserId then
+					burst(gold, 120, 40)
+					task.delay(0.4, burst, gold, 60, 30)
+					shake(0.7, 0.8)
+				end
+			end
+		elseif kind == "StarterPet" then
+			local id = if type(amount) == "string" then Rules.Pets.parse(amount) else "Pet"
+			floating("PET GRÁTIS! " .. id .. " entrou para o time!", Color3.fromRGB(255, 150, 220))
+			burst(Color3.fromRGB(255, 150, 220), 80, 30)
+		elseif kind == "TutorialDone" then
+			floating("AGORA É A PISCINA DE VERDADE!", Color3.fromRGB(80, 230, 120))
+			burst(Color3.fromRGB(80, 230, 120), 60, 24)
+		elseif kind == "GiftSent" then
+			floating("PRESENTE ENVIADO!", Color3.fromRGB(255, 150, 220))
+		elseif kind == "GiftReceived" then
+			local id = if type(amount) == "string" then Rules.Pets.parse(amount) else "Pet"
+			floating("VOCÊ GANHOU UM PET! " .. id .. "!", Color3.fromRGB(255, 150, 220))
+			burst(Color3.fromRGB(255, 150, 220), 80, 30)
 		end
 	end)
 

@@ -283,7 +283,7 @@ local function pedestalsPage(page: Frame): (any) -> ()
 			end
 			row.name.Text = if locked then "Trancado" elseif key == "" then "Pedestal vazio" else StatueModels.title(key)
 			row.effect.Text = if locked
-				then "Passe Colecionador: +1 pedestal"
+				then "Rebirth ou passe Colecionador: +1 pedestal"
 				elseif key == "" then "Coloque uma estátua do inventário"
 				else buffText(key)
 			row.take.Visible = key ~= "" and not locked

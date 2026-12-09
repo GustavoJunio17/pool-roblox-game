@@ -66,14 +66,24 @@ function UpgradeController.Start()
 		local ready = state.phase >= needed
 		lockIcon.Visible = not ready
 		sparkleIcon.Visible = ready
+		-- o que o PRÓXIMO rebirth desbloqueia (v0.18.0): cada rebirth dá algo novo,
+		-- além dos +50%/+25%
+		local preview = table.clone(state)
+		preview.rebirths = state.rebirths + 1
+		local unlocks = Rules.rebirthUnlocks(preview)
+		local descriptions = {}
+		for _, u in unlocks do
+			table.insert(descriptions, u.Description)
+		end
+		local unlockText = if #descriptions > 0 then " · " .. table.concat(descriptions, " · ") else ""
 		if not ready then
-			rebirth.Text = string.format("Rebirth libera na fase %d", needed)
+			rebirth.Text = string.format("Rebirth libera na fase %d%s", needed, unlockText)
 			rebirth.BackgroundColor3 = C.gray
 		elseif confirming then
 			rebirth.Text = "Zera moedas e melhorias. Toque de novo!"
 			rebirth.BackgroundColor3 = C.purple
 		else
-			rebirth.Text = string.format("REBIRTH  (+%d%% moedas para sempre)", Game.Rebirth.ValueBonus * 100)
+			rebirth.Text = string.format("REBIRTH  (+%d%% moedas%s)", Game.Rebirth.ValueBonus * 100, unlockText)
 			rebirth.BackgroundColor3 = C.purple
 		end
 	end

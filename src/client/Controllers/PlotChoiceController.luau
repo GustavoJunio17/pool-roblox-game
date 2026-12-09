@@ -58,6 +58,7 @@ type Card = {
 	state: TextLabel,
 	owner: TextLabel,
 	button: TextButton,
+	mode: string, -- "claim" | "visit" | "none" (v0.18.0: visitar a piscina dos outros)
 }
 
 local cards: { Card } = {}
@@ -89,6 +90,7 @@ local function render()
 			card.button.Text = "SUA PISCINA"
 			UI.setAfford(card.button, false, C.green)
 			card.button.Active = false
+			card.mode = "none"
 		elseif occupied then
 			local detail = info[i]
 			card.title.Text = string.format("PISCINA %d", i)
@@ -97,9 +99,18 @@ local function render()
 			card.owner.Text = if detail
 				then string.format("%s · Fase %d · %d%% limpa", ownerName(userId), detail.phase, math.floor((1 - detail.fraction) * 100))
 				else ownerName(userId)
-			card.button.Text = "OCUPADA"
-			UI.setAfford(card.button, false, C.gray)
-			card.button.Active = false
+			if myPlot then
+				-- já tem lote: pode VISITAR a piscina dos outros (v0.18.0)
+				card.button.Text = "VISITAR"
+				UI.setAfford(card.button, true, C.aqua)
+				card.button.Active = true
+				card.mode = "visit"
+			else
+				card.button.Text = "OCUPADA"
+				UI.setAfford(card.button, false, C.gray)
+				card.button.Active = false
+				card.mode = "none"
+			end
 		else
 			card.title.Text = string.format("PISCINA %d", i)
 			card.state.Text = "Livre"
@@ -109,17 +120,19 @@ local function render()
 				card.button.Text = "ESCOLHER"
 				UI.setAfford(card.button, false, C.gray)
 				card.button.Active = false
+				card.mode = "none"
 			else
 				card.button.Text = "ESCOLHER"
 				UI.setAfford(card.button, true, C.blue)
 				card.button.Active = true
+				card.mode = "claim"
 			end
 		end
 	end
 	UI.setAfford(homeButton, myPlot ~= nil, C.aqua)
 	homeButton.Active = myPlot ~= nil
 	if myPlot then
-		say(string.format("Sua piscina é a Nº %d. Visite a praça quando quiser e volte com o botão abaixo.", myPlot))
+		say(string.format("Sua piscina é a Nº %d. Toque em VISITAR para ver a piscina de um amigo.", myPlot))
 	elseif pending then
 		say("Reservando sua piscina...")
 	else
@@ -139,17 +152,24 @@ for i = 1, Game.Server.Plots do
 	local owner = UI.label(card, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 62), 15, C.muted, UI.Body)
 	owner.TextXAlignment = Enum.TextXAlignment.Left
 	local button = UI.button(card, UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 1, -44), C.blue, function()
-		if pending or myPlot then
-			return
+		local mode = cards[i].mode
+		if mode == "visit" then
+			UI.flash(button)
+			Net.FireServer("VisitPlot", i)
+			window.close()
+		elseif mode == "claim" then
+			if pending or myPlot then
+				return
+			end
+			pending = true
+			UI.flash(button)
+			Net.FireServer("ClaimPlot", i)
+			render()
 		end
-		pending = true
-		UI.flash(button)
-		Net.FireServer("ClaimPlot", i)
-		render()
 	end)
 	button.Text = "ESCOLHER"
 	button.TextSize = 16
-	cards[i] = { frame = card, icon = icon, title = title, state = state, owner = owner, button = button }
+	cards[i] = { frame = card, icon = icon, title = title, state = state, owner = owner, button = button, mode = "claim" }
 end
 
 local function parseList(list: any): { [number]: number }

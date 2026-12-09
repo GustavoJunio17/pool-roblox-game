@@ -237,10 +237,10 @@ local function collectionPage(page: Frame): (any) -> ()
 		return count
 	end
 
-	local equip = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.green)
+	local equip = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -126), C.green)
 	equip.TextSize = 15
 	UI.fitText(equip, 11)
-	local takeOff = UI.button(side, UDim2.fromOffset(44, 36), UDim2.new(1, -54, 1, -84), C.red, function()
+	local takeOff = UI.button(side, UDim2.fromOffset(44, 36), UDim2.new(1, -54, 1, -126), C.red, function()
 		if selected then
 			Net.FireServer("EquipPet", selected, false)
 		end
@@ -253,7 +253,7 @@ local function collectionPage(page: Frame): (any) -> ()
 			Net.FireServer("EquipPet", selected, true)
 		end
 	end)
-	local fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
+	local fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.gold, function()
 		if selected then
 			UI.flash(fuse)
 			Net.FireServer("FusePet", selected)
@@ -261,6 +261,48 @@ local function collectionPage(page: Frame): (any) -> ()
 	end)
 	fuse.TextSize = 15
 	UI.fitText(fuse, 11)
+
+	-- Presentear (v0.18.0): manda o pet selecionado para outro jogador no servidor.
+	local giftWindow = UI.modal("GiftPet", "Presentear pet", 360, 320, C.purple, "gift")
+	local giftList = UI.scroll(giftWindow.body, UDim2.new(1, 0, 1, -40), UDim2.new(), UDim2.fromOffset(320, 52))
+	local giftEmpty = UI.label(giftWindow.body, UDim2.new(1, 0, 0, 30), UDim2.new(), 15, C.muted)
+	giftEmpty.Text = "Ninguém mais no servidor agora."
+	local function openGiftPicker()
+		if not selected then
+			return
+		end
+		for _, child in giftList:GetChildren() do
+			if child:IsA("TextButton") then
+				child:Destroy()
+			end
+		end
+		local others = {}
+		for _, player in Players:GetPlayers() do
+			if player ~= Players.LocalPlayer then
+				table.insert(others, player)
+			end
+		end
+		giftEmpty.Visible = #others == 0
+		for _, player in others do
+			local row = UI.button(giftList, UDim2.new(), UDim2.new(), C.card, function()
+				Net.FireServer("GiftPet", player.UserId, selected)
+				giftWindow.close()
+			end)
+			row.Text = "Dar para " .. player.DisplayName
+			row.TextSize = 16
+			UI.fitText(row, 12)
+		end
+		giftWindow.open()
+	end
+	local gift = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.purple, function()
+		if selected then
+			UI.flash(gift)
+			openGiftPicker()
+		end
+	end)
+	gift.Text = "Presentear"
+	gift.TextSize = 15
+	UI.fitText(gift, 11)
 
 	local function renderSide()
 		local entry = selected and state.pets[selected]
