@@ -4,7 +4,7 @@
 --
 -- O que conta: 9 espécies de pet x 3 graus (Normal, Dourado, Arco-íris) = 27
 -- entradas, 9 Brilhantes (um por espécie), 3 variantes de bolinha (Dourada,
--- Arco-íris, Festiva), 7 temas e 6 formatos = 52 entradas. A descoberta fica
+-- Arco-íris, Festiva), 7 temas e 11 formatos = 57 entradas. A descoberta fica
 -- guardada mesmo que o pet saia do inventário (presente, fusão): o índice é
 -- memória, não inventário. Saves antigos ganham o progresso retroativo que dá
 -- para derivar (pets que ainda têm, tema atual, fase 1 limpa); o resto só
@@ -50,7 +50,7 @@ function IndexRules.new(config: any, poolShapes: any): any
 	local themes = config.Themes
 	local eggs = config.Pets.Eggs
 	local shapes = if poolShapes then poolShapes.list()
-		else { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango", "L" }
+		else { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango", "L", "Orgânica", "Serpentina", "Pino", "Gato", "Coração" }
 	local shapeForPhase = if poolShapes then poolShapes.shapeForPhase else nil
 
 	local function count(set: { [string]: boolean }): number
@@ -169,14 +169,15 @@ function IndexRules.new(config: any, poolShapes: any): any
 	-- também é as fases 1-2, sempre.
 	function I.formatFirstPhase(shape: string): number?
 		if shapeForPhase then
-			for phase = 3, 8 do
+			for phase = 3, 13 do
 				if shapeForPhase(phase, 0) == shape then
 					return phase
 				end
 			end
 			return nil
 		end
-		local known = { Cruz = 3, Losango = 4, L = 5, Quadrada = 6, Redonda = 7, Retangular = 8 }
+		local known = { Pino = 3, Serpentina = 4, ["Orgânica"] = 5, L = 6, Losango = 7, Cruz = 8,
+			Retangular = 9, Redonda = 10, Quadrada = 11, ["Coração"] = 12, Gato = 13 }
 		return known[shape]
 	end
 
@@ -187,7 +188,7 @@ function IndexRules.new(config: any, poolShapes: any): any
 		end
 		local first = I.formatFirstPhase(shape)
 		if first then
-			return string.format("A partir da fase 3 — cai na fase %d (ciclo de 6; cada rebirth desloca 4 casas)", first)
+			return string.format("A partir da fase 3 — cai na fase %d (ciclo de 11; cada rebirth desloca 1 casa)", first)
 		end
 		return "A partir da fase 3 (sorteio por fase)"
 	end
@@ -249,7 +250,7 @@ function IndexRules.new(config: any, poolShapes: any): any
 		end
 	end
 
-	-- Contagem por categoria e geral (52 entradas no total).
+	-- Contagem por categoria e geral (57 entradas no total).
 	function I.counts(state: State): any
 		local petsFound = count(state.pets)
 		local petsTotal = #petsList * #tiers
