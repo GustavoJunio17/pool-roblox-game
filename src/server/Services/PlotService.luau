@@ -76,10 +76,14 @@ local pitModels: { Model } = {}
 
 -- O buraco segue o formato da fase: o fundo móvel fica na profundidade da fase, as paredes
 -- externas ficam na borda da grade, e as células INATIVAS da máscara viram colunas sólidas de
--- grama do chão até o fundo — sem elas, o buraco quadrado do gramado ficaria aberto fora da
+-- azulejo do chão até o fundo — sem elas, o buraco quadrado do gramado ficaria aberto fora da
 -- piscina. As laterais dessas colunas são as paredes internas do poço, então nenhuma parede
--- atravessa célula ativa: o contorno aberto é exatamente a máscara. Reconstruído a cada troca
--- de fase (ver SetPool); o resto do terreno é fixo, no tamanho máximo da grade.
+-- atravessa célula ativa: o contorno aberto é exatamente a máscara. O azulejo é o mesmo das
+-- paredes do poço (e não grama): a célula inativa lê como prateleira rasa da própria piscina,
+-- não como um cubo verde no meio dela — no L da fase 5 eram os cubos verdes da print, e nos
+-- formatos orgânicos (a Serpentina tem ~70% de células inativas) seriam a maior parte da
+-- piscina. Reconstruído a cada troca de fase (ver SetPool); o resto do terreno é fixo, no
+-- tamanho máximo da grade.
 local function buildPit(index: number, shape: string, gridSize: number, depth: number)
 	local pit = pitModels[index]
 	pit:ClearAllChildren()
@@ -118,8 +122,8 @@ local function buildPit(index: number, shape: string, gridSize: number, depth: n
 				local cover = part(pit, "PitCover",
 					Vector3.new(run * cell, depth, cell),
 					Vector3.new(plot.x + ((start - 1) + run / 2) * cell - half, -depth / 2, plot.z + (row - 0.5) * cell - half),
-					grass)
-				cover.Material = Enum.Material.Grass
+					tile)
+				cover.Material = Enum.Material.Marble
 			end
 		end
 	end
@@ -149,9 +153,10 @@ local function buildPit(index: number, shape: string, gridSize: number, depth: n
 	end
 
 	-- escadas nos meios das bordas que são ativas no formato. O meio da borda esquerda é ativo
-	-- nos 6 formatos (garantido por PoolShapes), então há sempre ao menos uma escada; os outros
-	-- meios entram quando o formato os tem (Quadrada/Redonda/Cruz/Losango: 4; Retangular:
-	-- esquerda+direita; L: esquerda+baixo). O botão Subir continua existindo para qualquer formato.
+	-- nos 11 formatos (garantido por PoolShapes), então há sempre ao menos uma escada; os outros
+	-- meios entram quando o formato os tem (Quadrada/Redonda/Cruz/Losango: 4; Retangular e
+	-- Serpentina/Pino/Gato/Coração: esquerda+direita; L: esquerda+baixo; Orgânica: só esquerda).
+	-- O botão Subir continua existindo para qualquer formato.
 	local mid = math.floor(gridSize / 2) + 1
 	for _, spot in { { row = mid, col = 1 }, { row = mid, col = gridSize }, { row = 1, col = mid }, { row = gridSize, col = mid } } do
 		if PoolShapes.contains(mask, spot.col, spot.row) then
