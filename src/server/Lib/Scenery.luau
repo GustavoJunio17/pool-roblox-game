@@ -148,6 +148,25 @@ local function palm(parent: Instance, x: number, z: number, rng: Random)
 	end
 end
 
+-- Espreguiçadeira de madeira com colchão listrado e travesseiro. `at` é o centro
+-- do assento, com a cabeceira para +Z: gire para apontar para a piscina.
+local function lounger(parent: Instance, at: CFrame, color: Color3)
+	local back = at * CFrame.new(0, 1.2, 1.5) * CFrame.Angles(math.rad(-38), 0, 0)
+	for _, sx in { -1, 1 } do
+		block(parent, Vector3.new(0.3, 0.35, 5), at * CFrame.new(sx * 1.25, 0.85, 0), WOOD, Enum.Material.Wood, true)
+		for _, sz in { -1.9, 1.7 } do
+			block(parent, Vector3.new(0.35, 0.9, 0.35), at * CFrame.new(sx * 1.25, 0.45, sz), WOOD, Enum.Material.Wood, true)
+		end
+	end
+	block(parent, Vector3.new(2.3, 0.35, 3.8), at * CFrame.new(0, 1.15, -0.5), color, Enum.Material.Fabric, true)
+	block(parent, Vector3.new(2.3, 0.35, 2.4), back * CFrame.new(0, 0, 1.15), color, Enum.Material.Fabric, true)
+	for _, sx in { -0.55, 0.55 } do
+		block(parent, Vector3.new(0.4, 0.38, 3.82), at * CFrame.new(sx, 1.15, -0.5), WHITE, Enum.Material.Fabric)
+		block(parent, Vector3.new(0.4, 0.38, 2.42), back * CFrame.new(sx, 0, 1.15), WHITE, Enum.Material.Fabric)
+	end
+	oval(parent, Vector3.new(1.7, 0.5, 0.9), back * CFrame.new(0, 0.35, 1.85), WHITE, Enum.Material.Fabric)
+end
+
 local function umbrella(parent: Instance, x: number, z: number, color: Color3)
 	local at = CFrame.new(x, 0, z)
 	column(parent, 2.2, 0.4, at * CFrame.new(0, 0.2, 0), STONE, Enum.Material.Concrete, true)
@@ -161,22 +180,7 @@ local function umbrella(parent: Instance, x: number, z: number, color: Color3)
 	end
 	column(parent, 3.4, 0.35, at * CFrame.new(0, 7.8, 0), color, Enum.Material.Fabric, true)
 	oval(parent, Vector3.one * 0.65, at * CFrame.new(0, 8.4, 0), YELLOW, Enum.Material.Metal)
-	-- espreguiçadeira de madeira com colchão listrado e travesseiro
-	local seat = at * CFrame.new(4, 0, 0)
-	local back = seat * CFrame.new(0, 1.2, 1.5) * CFrame.Angles(math.rad(-38), 0, 0)
-	for _, sx in { -1, 1 } do
-		block(parent, Vector3.new(0.3, 0.35, 5), seat * CFrame.new(sx * 1.25, 0.85, 0), WOOD, Enum.Material.Wood, true)
-		for _, sz in { -1.9, 1.7 } do
-			block(parent, Vector3.new(0.35, 0.9, 0.35), seat * CFrame.new(sx * 1.25, 0.45, sz), WOOD, Enum.Material.Wood, true)
-		end
-	end
-	block(parent, Vector3.new(2.3, 0.35, 3.8), seat * CFrame.new(0, 1.15, -0.5), color, Enum.Material.Fabric, true)
-	block(parent, Vector3.new(2.3, 0.35, 2.4), back * CFrame.new(0, 0, 1.15), color, Enum.Material.Fabric, true)
-	for _, sx in { -0.55, 0.55 } do
-		block(parent, Vector3.new(0.4, 0.38, 3.82), seat * CFrame.new(sx, 1.15, -0.5), WHITE, Enum.Material.Fabric)
-		block(parent, Vector3.new(0.4, 0.38, 2.42), back * CFrame.new(sx, 0, 1.15), WHITE, Enum.Material.Fabric)
-	end
-	oval(parent, Vector3.new(1.7, 0.5, 0.9), back * CFrame.new(0, 0.35, 1.85), WHITE, Enum.Material.Fabric)
+	lounger(parent, at * CFrame.new(4, 0, 0), color)
 end
 
 local function bush(parent: Instance, x: number, z: number, rng: Random)
@@ -333,9 +337,119 @@ function Scenery.stall(parent: Instance, x: number, z: number, padSize: number)
 	end
 end
 
+-- Cor de bolinha do tema: roda pelas cores do tema atual. Sem água em lugar nenhum:
+-- mini-piscina e spa são poços de bolinhas, não de água (ver D-065).
+local DEFAULT_BALLS: { { number } } = { { 255, 75, 75 }, { 255, 200, 40 }, { 70, 200, 90 }, { 60, 150, 255 }, { 180, 90, 255 } }
+local function ballColor(colors: { { number } }?, i: number): Color3
+	local list = colors or DEFAULT_BALLS
+	local c = list[(i - 1) % #list + 1]
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- Tocha tiki: poste fino de bambu com chama e luz. Sem colisão: fica na quina do deck.
+local function torch(parent: Instance, x: number, z: number)
+	local at = CFrame.new(x, 0, z)
+	column(parent, 0.35, 5, at * CFrame.new(0, 2.5, 0), Color3.fromRGB(150, 105, 55), Enum.Material.Wood, true)
+	oval(parent, Vector3.new(0.9, 1.1, 0.9), at * CFrame.new(0, 5.3, 0), Color3.fromRGB(255, 140, 40), Enum.Material.Neon)
+	local flame = oval(parent, Vector3.one * 0.55, at * CFrame.new(0, 5.9, 0), Color3.fromRGB(255, 220, 90), Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 180, 80)
+	light.Brightness = 1
+	light.Range = 12
+	light.Parent = flame
+end
+
+-- Fogueira: anel de pedras com fogo no meio e 3 bancos em volta, virados para o fogo.
+local function firePit(parent: Instance, x: number, z: number)
+	local at = CFrame.new(x, 0, z)
+	for i = 0, 7 do
+		local turn = at * CFrame.Angles(0, i * math.rad(45), 0)
+		oval(parent, Vector3.new(1.6, 1, 1.6), turn * CFrame.new(0, 0.5, 2.6), STONE, Enum.Material.Slate)
+	end
+	oval(parent, Vector3.new(2.6, 1.2, 2.6), at * CFrame.new(0, 0.7, 0), Color3.fromRGB(255, 140, 40), Enum.Material.Neon)
+	local flame = oval(parent, Vector3.one * 1.4, at * CFrame.new(0, 1.5, 0), Color3.fromRGB(255, 210, 80), Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 170, 70)
+	light.Brightness = 1.2
+	light.Range = 16
+	light.Parent = flame
+	for i = 0, 2 do
+		local angle = i * math.rad(120) + math.rad(60)
+		bench(parent, at * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, -5.5))
+	end
+end
+
+-- Mini-piscina de bolinhas com pedras (v0.21.0): poço decorativo redondo, borda de
+-- pedras cinzas e bolinhas da cor do tema, estáticas. NADA de água: não entra na
+-- economia, não é coletável e não conta no HUD — as bolinhas são Parts do cenário,
+-- não itens da grade (ver D-065).
+local function miniPool(parent: Instance, x: number, z: number, colors: { { number } }?)
+	local at = CFrame.new(x, 0, z)
+	-- bacia rasa de pedra e o fundo (pedra, não água)
+	column(parent, 11, 0.6, at * CFrame.new(0, 0.3, 0), STONE, Enum.Material.Concrete, true)
+	column(parent, 9.6, 0.4, at * CFrame.new(0, 0.7, 0), STONE, Enum.Material.Concrete)
+	-- borda de pedras: esferas achatadas em círculo
+	for i = 0, 11 do
+		local turn = at * CFrame.Angles(0, i * math.rad(30), 0)
+		oval(parent, Vector3.new(2, 1.4, 2), turn * CFrame.new(0, 0.9, 5.2), Color3.fromRGB(150, 145, 135), Enum.Material.Slate, true)
+	end
+	-- bolinhas do tema, paradas: anel de fora, anel de dentro e uma no meio
+	local n = 0
+	for ring = 0, 1 do
+		local count = if ring == 0 then 8 else 5
+		for i = 1, count do
+			n += 1
+			local turn = at * CFrame.Angles(0, (i - 1) * math.rad(360 / count) + ring * 0.4, 0)
+			local r = if ring == 0 then 3.4 else 1.6
+			oval(parent, Vector3.one * 1.7, turn * CFrame.new(0, 1.3 + ring * 1.1, r), ballColor(colors, n))
+		end
+	end
+	n += 1
+	oval(parent, Vector3.one * 1.7, at * CFrame.new(0, 2.5, 0), ballColor(colors, n))
+	-- plantinhas na borda
+	for _, side in { -1, 1 } do
+		oval(parent, Vector3.new(1.6, 1.1, 1.6), at * CFrame.new(side * 5.6, 1.4, -2), LEAF, Enum.Material.Grass)
+	end
+end
+
+-- Spa de bolinhas (v0.21.0): poço redondo elevado grudado na borda de trás da
+-- piscina, cheio de bolinhas do tema, com uma calha curta de bolinhas descendo
+-- para a piscina principal. Efeito estático de propósito: sem animação, sem água
+-- e sem mexer na economia — as bolinhas são Parts do cenário (ver D-065).
+local function spa(parent: Instance, x: number, z: number, front: number, colors: { { number } }?)
+	local at = CFrame.new(x, 0, z)
+	-- parede redonda do poço, 2 studs acima do chão
+	column(parent, 9, 2.4, at * CFrame.new(0, 1.2, 0), Color3.fromRGB(240, 242, 246), Enum.Material.Marble, true)
+	column(parent, 7.6, 0.4, at * CFrame.new(0, 2.2, 0), STONE, Enum.Material.Concrete)
+	-- borda: esferas achatadas em círculo no topo
+	for i = 0, 9 do
+		local turn = at * CFrame.Angles(0, i * math.rad(36), 0)
+		oval(parent, Vector3.new(1.6, 1, 1.6), turn * CFrame.new(0, 2.6, 4.2), WHITE, Enum.Material.Marble, true)
+	end
+	-- bolinhas do tema dentro do poço
+	local n = 0
+	for i = 1, 7 do
+		n += 1
+		local turn = at * CFrame.Angles(0, (i - 1) * math.rad(360 / 7), 0)
+		oval(parent, Vector3.one * 1.7, turn * CFrame.new(0, 2.9, 2.2), ballColor(colors, n))
+	end
+	n += 1
+	oval(parent, Vector3.one * 1.7, at * CFrame.new(0, 3.2, 0), ballColor(colors, n))
+	-- calha de bolinhas descendo da borda para a piscina: 4 bolinhas, da altura do
+	-- spa até dentro do poço. A frente é +front (para a piscina).
+	for i = 1, 4 do
+		n += 1
+		local t = (i - 1) / 3
+		oval(parent, Vector3.one * 1.5,
+			at * CFrame.new(0, 2.6 - t * 3.2, front * (4.6 + t * 2.2)), ballColor(colors, n))
+	end
+end
+
 -- Calçada de madeira em volta de uma piscina e o caminho até a barraca.
-function Scenery.deck(parent: Instance, x: number, z: number, front: number, half: number, entrance: number, sellZ: number)
-	local width = 5
+-- `wide` (deck ampliado, v0.21.0): deck mais largo, caminho de entrada mais largo
+-- e um canto de descanso com 2 bancos na faixa de trás, virados para a piscina.
+function Scenery.deck(parent: Instance, x: number, z: number, front: number, half: number, entrance: number, sellZ: number, wide: boolean?)
+	local width = if wide then 9 else 5
 	local color = Color3.fromRGB(205, 155, 100)
 	local outer = half + 1
 	for _, side in { -1, 1 } do
@@ -347,8 +461,16 @@ function Scenery.deck(parent: Instance, x: number, z: number, front: number, hal
 	local start = z + front * (outer + width)
 	local finish = sellZ + front * 9
 	if (finish - start) * front > 0 then
-		block(parent, Vector3.new(entrance, 0.2, math.abs(finish - start)), CFrame.new(x, 0.1, (start + finish) / 2),
+		local pathWidth = if wide then entrance + 6 else entrance
+		block(parent, Vector3.new(pathWidth, 0.2, math.abs(finish - start)), CFrame.new(x, 0.1, (start + finish) / 2),
 			color, Enum.Material.WoodPlanks, true)
+	end
+	if wide then
+		local backZ = z - front * (outer + width / 2)
+		local turn = if front == 1 then 0 else math.pi
+		for _, side in { -1, 1 } do
+			bench(parent, CFrame.new(x + side * 8, 0, backZ) * CFrame.Angles(0, turn, 0))
+		end
 	end
 end
 
@@ -364,6 +486,37 @@ function Scenery.plot(parent: Instance, index: number, x: number, z: number, fro
 	for i = 0, 11 do
 		local at = ring * CFrame.Angles(0, i * math.rad(30), 0) * CFrame.new(0, 0, 2)
 		oval(parent, Vector3.new(1.5, 1.1, 1.1), at, if i % 2 == 0 then color else WHITE, nil, true)
+	end
+end
+
+-- Enfeites compráveis do lote (v0.21.0, ver D-065): o deck (ampliado ou não) e cada
+-- item comprado, nas âncoras de Layout.decorSpots. `owned` é o mapa
+-- state.decorations; `themeColors` são as cores RGB do tema atual, para as
+-- bolinhas da mini-piscina e do spa. `index` escolhe a cor do tecido (a mesma do
+-- guarda-sol do lote). Reconstruído a cada compra e a cada troca de fase (o tema
+-- muda e as bolinhas decorativas mudam junto).
+function Scenery.decor(parent: Instance, plot: any, half: number, entrance: number, spots: { [string]: any }, owned: { [string]: boolean }, themeColors: { { number } }?, index: number)
+	Scenery.deck(parent, plot.x, plot.z, plot.front, half, entrance, plot.sellZ, owned.Deck == true)
+	if owned.Torch then
+		for _, spot in spots.torches do
+			torch(parent, spot.x, spot.z)
+		end
+	end
+	if owned.Lounger then
+		local color = PARTY[(index - 1) % #PARTY + 1]
+		for _, spot in spots.loungers do
+			-- cabeceira para fora (+X), pés para a piscina
+			lounger(parent, CFrame.new(spot.x, 0, spot.z) * CFrame.Angles(0, math.pi / 2, 0), color)
+		end
+	end
+	if owned.FirePit then
+		firePit(parent, spots.firePit.x, spots.firePit.z)
+	end
+	if owned.MiniPool then
+		miniPool(parent, spots.miniPool.x, spots.miniPool.z, themeColors)
+	end
+	if owned.Spa then
+		spa(parent, spots.spa.x, spots.spa.z, plot.front, themeColors)
 	end
 end
 
