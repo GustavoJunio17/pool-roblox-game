@@ -166,6 +166,16 @@ local zoneFormats: { ZoneFormat } = {
 		Zone = "deep", Rate = 1, Value = 1.25, Gate = { Rebirths = 1, Missions = 12 } },
 	{ Id = "L", Name = "Bolso do canto", Description = "O canto onde os braços se encontram é o bolso: o que sai de lá vale 30% a mais.",
 		Zone = "pocket", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
+	{ Id = "Orgânica", Name = "Spa", Description = "O spa acoplado é o lugar quente: o que sai de lá vale 30% a mais.",
+		Zone = "spa", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
+	{ Id = "Serpentina", Name = "Crista", Description = "A crista central da serpente é o fluxo: coletar nela é 20% mais rápido.",
+		Zone = "crest", Rate = 1.2, Value = 1, Gate = { Rebirths = 1, Missions = 12 } },
+	{ Id = "Pino", Name = "Cabeça do pino", Description = "A cabeça do pino é o alvo: coletar nela é 30% mais rápido.",
+		Zone = "head", Rate = 1.3, Value = 1, Gate = { Rebirths = 1, Missions = 8 } },
+	{ Id = "Gato", Name = "Orelhas", Description = "As orelhas do gato são o esconderijo: o que sai de lá vale 30% a mais.",
+		Zone = "ears", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 24 } },
+	{ Id = "Coração", Name = "Lóbulos", Description = "Os lóbulos do coração são o centro da festa: coletar neles é 20% mais rápido.",
+		Zone = "lobes", Rate = 1.2, Value = 1, Gate = { Rebirths = 2, Missions = 18 } },
 }
 local zoneThemes: { ZoneTheme } = {
 	{ Id = "Bolinhas", Name = "Base", Description = "Sem bônus nem penalidade: a base.",
@@ -185,7 +195,7 @@ local zoneThemes: { ZoneTheme } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.19.3" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.20.0" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
