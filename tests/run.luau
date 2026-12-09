@@ -27,6 +27,10 @@ local suites: { (test: (string, () -> ()) -> ()) -> () } = {
 	require("./suites/Slide"),
 	require("./suites/Meta"),
 	require("./suites/Statues"),
+	require("./suites/Tutorial"),
+	require("./suites/Mutations"),
+	require("./suites/Social"),
+	require("./suites/Rebirth"),
 }
 
 for _, suite in suites do
