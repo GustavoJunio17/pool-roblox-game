@@ -12,7 +12,7 @@ local R = GameRules.new(Config, PoolRules, PetRules, MetaRules, StatueRules)
 
 return function(test: (string, () -> ()) -> ())
 	test("piscinas começam em 8 mil e seguem 20k, 30k, 50k, 120k... sem parar", function()
-		local expected = { 8000, 20000, 30000, 50000, 120000, 250000, 500000, 1e6, 2e6, 4e6, 1e7, 2e7, 4e7, 1e8, 2e8 }
+		local expected = { 8000, 20000, 30000, 50000, 120000, 250000, 500000, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8, 2e8 }
 		for phase, size in expected do
 			assert(R.phaseItems(phase) == size, "fase " .. phase .. " = " .. R.phaseItems(phase))
 		end

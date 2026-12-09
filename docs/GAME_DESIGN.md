@@ -12,8 +12,8 @@ upgrades → limpar a piscina (bônus, próxima fase) → rebirth.
 Cada jogador tem a sua piscina, lado a lado (decisão do dono do projeto). Disputa pelo placar do servidor
 (Rebirths, Fase, total coletado) e pelas placas sobre cada piscina mostrando o % limpo.
 
-- **Medalhas** por tempo para limpar a piscina: Ouro 5 min (bônus dobrado), Prata 7 min (+50%),
-  Bronze 10 min (+25%). Medalhas e recordes do servidor são anunciados a todos.
+- **Medalhas** por tempo para limpar a piscina: Ouro 3 min (bônus dobrado), Prata 4,5 min (+50%),
+  Bronze 7 min (+25%). Medalhas e recordes do servidor são anunciados a todos.
 - **Eventos** de 90 s, o 1º aos 2 min e depois a cada 4 min: Corrida de Coleta (top 3 ganham), Hora do
   Ouro (venda em dobro), Super Coletor (coleta em dobro).
 - **Ranking global** em três placares no corredor: mais coletados, mais rebirths, fase 1 mais rápida.
@@ -55,11 +55,11 @@ coletam sozinhos e/ou aumentam a venda. Gemas e pets não zeram no rebirth.
 Exige fase 5 (+2 a cada rebirth). Zera moedas, upgrades e fase. Dá +50% de moedas e +25% de coleta.
 
 ## Ritmo (simulação de jogador ativo, não validado com pessoas)
-Fase 1 em ~2,4 min; fases 2-4 em 2,4 / 2,5 / 3,3 min; primeiro rebirth em ~10 min (10,7 min na
-simulação de economia, 9,0 min na de progresso). Em 180 min de jogo ativo: 5 rebirths, 539 gemas,
-53 ovos, 22 estátuas. A simulação não conta o tempo de subir do poço, então o real deve ser mais
-lento. Medalha de ouro (5 min) é folgada na 1ª piscina (2,4 min na simulação) e passa a valer
-mesmo nas fases seguintes.
+Fase 1 em ~2,4 min; fases 2-4 em 2,4 / 2,5 / 3,3 min; primeiro rebirth em ~10 min (10,5 min na
+simulação de economia, 8,6 min na de progresso). Em 180 min de jogo ativo: 4 rebirths, 563 gemas,
+56 ovos, 21 estátuas. A simulação não conta o tempo de subir do poço, então o real deve ser mais
+lento. Medalha de ouro (3 min) é apertada na 1ª piscina (2,4 min na simulação, sem contar a
+subida do poço) e passa a valer mesmo nas fases seguintes.
 
 ## Loja (Robux, compra única)
 | Passe | Efeito |

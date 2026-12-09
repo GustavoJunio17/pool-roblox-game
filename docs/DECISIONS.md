@@ -134,3 +134,21 @@
   para quem já tem lote ele só mostra os lotes e os teleportes ("Voltar ao centro" /
   "Voltar à minha piscina"). Se um dia houver troca, ela precisa de migração de poço e
   jardim e de uma decisão nova — não é só liberar o botão.
+
+- **D-051** (v0.17.1, decisão do dono sobre o item B3 da auditoria) Tamanho das fases a partir
+  da fase 10 segue o ciclo 1-2-5 do texto, não o 2-5-10 que o código calculava: fase 10 = 5M,
+  11 = 10M, 12 = 20M, 13 = 50M, e assim por diante. O código (`phaseItems` em
+  `src/shared/Logic/GameRules.luau`) usava o ciclo { 2, 5, 10 } sobre os 2M da fase 9, dando
+  4M/40M nas fases 10/13, enquanto o comentário em `Game.luau`, o `GAME_DESIGN.md` e o
+  `ARCHITECTURE.md` prometiam 1-2-5. Corrigido com o ciclo { 2.5, 5, 10 } na mesma fórmula —
+  fases 1-9 não mudam, então o ritmo da simulação (fase 1 ~2,4 min, 1º rebirth ~10,7 min)
+  continua igual.
+
+- **D-052** (v0.17.1, decisão do dono sobre o item B11 da auditoria) Medalhas: Ouro 180 s,
+  Prata 270 s, Bronze 420 s (antes 120/180/300). Com Ouro em 120 s a fase 1, que limpa em
+  ~2,4 min (144 s) na primeira corrida — e a simulação nem conta a subida do poço — só dava
+  Prata, e o `GAME_DESIGN.md` ainda dizia que o Ouro de 5 min era folgado na 1ª piscina, o
+  que era o tempo do Bronze. Com 180 s o Ouro fica alcançável na primeira corrida, mas
+  apertado; Prata e Bronze acompanham (4,5 min e 7 min). Os limites são inclusivos
+  (`segundos <= limite`). Testes de medalha atualizados em `tests/suites/Competition.luau`,
+  incluindo os limites exatos.

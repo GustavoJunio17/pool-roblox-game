@@ -68,9 +68,9 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		if phase <= #sizes then
 			return sizes[phase]
 		end
-		-- depois da lista: 2x, 5x, 10x do último, e assim por diante
+		-- depois da lista: 2.5x, 5x, 10x do último, e assim por diante (ciclo 1-2-5)
 		local beyond = phase - #sizes
-		local step = ({ 2, 5, 10 })[(beyond - 1) % 3 + 1]
+		local step = ({ 2.5, 5, 10 })[(beyond - 1) % 3 + 1]
 		return math.min(1e12, sizes[#sizes] * step * 10 ^ ((beyond - 1) // 3))
 	end
 

@@ -104,7 +104,7 @@ local cosmetics: { Cosmetic } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.17.0" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.17.1" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
@@ -142,9 +142,9 @@ return {
 	Competition = {
 		-- tempo para limpar a piscina; Bonus = quanto do bônus de limpeza é somado
 		Medals = {
-			{ Name = "Ouro", Seconds = 120, Bonus = 1 },
-			{ Name = "Prata", Seconds = 180, Bonus = 0.5 },
-			{ Name = "Bronze", Seconds = 300, Bonus = 0.25 },
+			{ Name = "Ouro", Seconds = 180, Bonus = 1 },
+			{ Name = "Prata", Seconds = 270, Bonus = 0.5 },
+			{ Name = "Bronze", Seconds = 420, Bonus = 0.25 },
 		},
 		FirstEventSeconds = 120, -- primeiro evento depois que o servidor abre
 		GapSeconds = 240, -- intervalo entre o fim de um evento e o próximo
