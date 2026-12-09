@@ -40,6 +40,22 @@ export type Product = {
 	Statue: { Id: string, Rarity: string, Grade: number }?,
 }
 
+export type Decoration = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Price: number, -- moedas; compra única, vale para sempre (rebirth não apaga)
+}
+
+local decorations: { Decoration } = {
+	{ Id = "Torch", Name = "Tocha tiki", Description = "Chama e luz nas 4 quinas do deck", Price = 300 },
+	{ Id = "Lounger", Name = "Espreguiçadeira", Description = "2 espreguiçadeiras de madeira ao lado do deck", Price = 500 },
+	{ Id = "FirePit", Name = "Fogueira", Description = "Anel de pedras com fogo e 3 bancos", Price = 800 },
+	{ Id = "Deck", Name = "Deck ampliado", Description = "Deck mais largo, canto de descanso e entrada maior", Price = 1500 },
+	{ Id = "MiniPool", Name = "Mini-piscina de bolinhas", Description = "Poço decorativo de bolinhas com borda de pedras", Price = 2500 },
+	{ Id = "Spa", Name = "Spa de bolinhas", Description = "Poço redondo de bolinhas grudado na piscina", Price = 3000 },
+}
+
 export type Cosmetic = {
 	Id: string,
 	Slot: string,
@@ -195,7 +211,7 @@ local zoneThemes: { ZoneTheme } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.20.0" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.21.0" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
@@ -502,6 +518,22 @@ return {
 		},
 		-- pode comprar várias vezes. Pools = moedas equivalentes a tantas piscinas inteiras da sua fase
 		Products = products,
+	},
+
+	-- Enfeites ao redor da piscina (v0.21.0, ver D-065): comprados com moedas na aba
+	-- "Decoração" da loja, um de cada (a Tocha põe 4 tochas, a Espreguiçadeira põe 2).
+	-- Cada enfeite soma Charme: +2% no valor de venda das bolinhas, teto de +10%
+	-- (6 enfeites dariam 12%, então o teto morde no 6º). É bônus pequeno e limitado,
+	-- comprado com moedas que qualquer um ganha jogando — como o bônus de pet e de
+	-- estátua, vale para o ranking de tempo. A mini-piscina e o spa são de BOLINHAS,
+	-- não de água: poços decorativos cheios de bolinhas da cor do tema, estáticas,
+	-- fora da grade de coleta e fora da economia (não contam no HUD nem na venda).
+	-- O deck ampliado é o mesmo deck de madeira, mais largo, com canto de descanso
+	-- (2 bancos embutidos) e entrada maior. Preços são padrão, ajustáveis aqui.
+	Decorations = decorations,
+	Charm = {
+		PerItem = 0.02, -- +2% de valor de venda por enfeite comprado
+		Cap = 0.10, -- teto de +10%
 	},
 
 	Visual = {
