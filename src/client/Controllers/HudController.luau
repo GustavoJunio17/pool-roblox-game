@@ -360,6 +360,35 @@ function HudController.Start()
 			local id = if type(v) == "string" then Rules.Pets.parse(v) else "Pet"
 			return "Você ganhou um " .. id .. " de presente!"
 		end,
+		TradeDone = function()
+			return "Troca concluída!"
+		end,
+		TradeFailed = function()
+			return "Não deu para trocar agora."
+		end,
+		TradeCooldown = function()
+			return "Espere 10 segundos entre trocas."
+		end,
+		TradeInvalid = function()
+			return "A oferta mudou — confirme de novo."
+		end,
+		TradeBusy = function()
+			return "Um dos dois já está em outra troca."
+		end,
+		PassClaimed = function(v)
+			return "Passe: " .. (if type(v) == "table" then v.text or "recompensa resgatada" else "recompensa resgatada") .. "!"
+		end,
+		PassClaim = function(v)
+			if v == "NeedPass" then return "Este tier é da trilha premium" end
+			if v == "Locked" then return "Alcance este tier primeiro" end
+			return "Este tier já foi resgatado"
+		end,
+		PassEnded = function()
+			return "A temporada acabou — as recompensas expiraram"
+		end,
+		PassSoon = function()
+			return "A temporada ainda não começou"
+		end,
 		StatueDrop = function(v)
 			return string.format("Nova estátua: %s (%s)!", v.id, v.rarity)
 		end,
