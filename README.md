@@ -3,9 +3,15 @@
 Tycoon competitivo para Roblox: cada jogador tem um poço que começa com 8.000 bolinhas e cresce a cada fase (20 mil, 30 mil, 50 mil, 120 mil... 2 milhões). Colete, encha a
 mochila, venda, melhore, limpe a piscina para passar de fase e faça rebirth. Até 8 piscinas por servidor.
 
-**Status**: v0.18.0 (ainda não publicada; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). Primeiros 10 minutos refeitos: piscina de treino de 200 bolinhas, pet grátis na primeira venda e rebirth já na fase 3 com desbloqueio a cada rebirth (pedestal, vaga de pet, coletor automático). Mutações nas bolinhas (Dourada x10, Arco-íris x50) com jackpot anunciado no servidor, e o servidor deixou de ser 8 jogos solo: dá para visitar a piscina dos outros, presentear pets e ganhar +10% por amigo. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 139 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
+**Status**: v0.19.0 (ainda não publicada; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). Troca entre jogadores (pets, estátuas e amostras de bolinha mutada, com guia de valor), índice de coleção (52 entradas, pets Brilhantes de ~1% no ovo), passe da temporada (10 tiers em 30 dias, trilhas grátis e premium, recompensas certas) e uma mecânica própria por formato e por tema de piscina. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 215 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
 
 > O nome público da experiência na loja do Roblox só muda no Creator Dashboard (Basic Info > Name) — renomear o código não muda o nome da loja. Depois de publicar a v0.16.0, troque o nome lá para **Pool Cleaning Tycoon** (detalhes em `docs/PUBLICAR.md`).
+
+## Novidades na v0.19.0
+- **Troca (Trade Plaza)** — dois jogadores do mesmo servidor trocam pets, estátuas e amostras de bolinha mutada (a bolinha em si não é trocável: ela mora na piscina; coletar de célula mutada concede amostras, teto de 20 por jogador). Guia de valor em pontos para comparar os dois lados, confirmação dupla e execução atômica no servidor — se um item mudou entre a oferta e o confirm, nada se move. Grátis, sem Robux, e sem mexer em moedas, gemas, tempo, medalha ou ranking. Ver D-057 em `docs/DECISIONS.md`.
+- **Índice de coleção** — a janela Coleção mostra tudo que existe para juntar: 52 entradas (9 pets x 3 graus, 9 Brilhantes, 3 variantes de bolinha, 7 temas, 6 formatos), com % de conclusão, selos por tema e marcos de 25/50/75/100%, e a lista do que falta com onde conseguir. Pet **Brilhante** nasce só no ovo (~1% ao chocar), vale x1,5 de força multiplicando com o grau, e a fusão preserva o Brilhante. A descoberta fica guardada mesmo que o pet saia do inventário. Ver D-058 em `docs/DECISIONS.md`.
+- **Passe da Temporada** — Temporada 1 "Festa na Piscina", 30 dias, 10 tiers, trilhas grátis e premium. XP vem de jogar: limpar fase (15), coletar (1 a cada 500 itens, teto de 15 por piscina), missão (20) e evento (5). Recompensas certas, nunca sorteio: grátis soma 165 gemas + Foca no tier 10; premium (passe pago por temporada, preço sugerido 349 Robux, ID ainda a criar) soma 200 gemas + Tubarão no tier 5 + Dragão Dourado no tier 10. Quem compra no meio da temporada libera os tiers premium já alcançados. Ver D-059 em `docs/DECISIONS.md`.
+- **Mecânica por zona** — cada formato e cada tema tem uma mecânica própria: Correnteza no centro da Redonda (+25% coleta), Pista na faixa da Retangular (+20%), Encruzilhada na Cruz (+30%), Fundo profundo no Losango (+25% valor), Bolso do canto no L (+30% valor); Doces grudento, Frutas suculenta, Gelo escorregadio (+15% velocidade), Ouro pesado, Cristais frágil, Planetas com gravidade baixa. As zonas fundas destravam por rebirth (1 ou 2) ou missões (8–24); quem já completou a escada 1–9 destrava tudo. Os tamanhos das fases não mudam (o "salto de 250x" é cumulativo em 8 degraus de 1,5x–2,5x). Ver D-060 em `docs/DECISIONS.md`.
 
 ## Novidades na v0.18.0
 - **Primeiros 10 minutos refeitos** — quem entra pela primeira vez começa numa piscina de treino de 200 bolinhas (rasa, no meio do poço), nasce virado para as bolinhas e limpa a piscina em ~12 s; na primeira venda ganha um ovo da Praia de graça e o pet já equipa. A fase 1 continua com 8 mil bolinhas. Primeiro rebirth em ~5 min, não mais ~10. Ver D-053 em `docs/DECISIONS.md`.
@@ -54,9 +60,9 @@ C:\Tools\rojo\rojo.exe serve                             # sincronizar com o Stu
 Documentação em `docs/`. Números do jogo em `src/shared/Config/Game.luau`.
 
 ## Ligar os passes
-1. No Creator Dashboard, abra o jogo > Monetization > Passes e crie os seis: Mochilona, Venda em dobro,
-   Pet extra, Turbo para sempre, VIP e Colecionador. Coloque cada um à venda com o preço que quiser
-   (sugestões em `docs/PUBLICAR.md`).
+1. No Creator Dashboard, abra o jogo > Monetization > Passes e crie os sete: Mochilona, Venda em dobro,
+   Pet extra, Turbo para sempre, VIP, Colecionador e Passe da Temporada. Coloque cada um à venda com o preço que quiser
+   (sugestões em `docs/PUBLICAR.md`; o Passe da Temporada tem preço sugerido de 349 Robux — ver D-059).
 2. Cole o número (ID) de cada passe em `GamePassId`, no bloco `Shop` de `src/shared/Config/Game.luau`.
 3. Rode `check.ps1` e publique de novo.
 
