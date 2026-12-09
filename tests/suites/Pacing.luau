@@ -56,7 +56,7 @@ return function(test: (string, () -> ()) -> ())
 			assert(not seen[key], "mecânica repetida: " .. def.Id)
 			seen[key] = true
 		end
-		assert(#Z.listFormats() == 6, "são 6 formatos")
+		assert(#Z.listFormats() == 11, "são 11 formatos")
 		local q = Z.listFormats()[1]
 		assert(q.Id == "Quadrada" and q.Rate == 1 and q.Value == 1 and q.Gate == nil)
 	end)
@@ -125,6 +125,51 @@ return function(test: (string, () -> ()) -> ())
 		assert(close(value, 1), "oposto: " .. value)
 	end)
 
+	test("Coração: lóbulos só nos dois círculos de cima (+20% coleta)", function()
+		local x, z = atCell(8, 9) -- lóbulo esquerdo
+		local rate = Z.multipliers(ctx("Coração", "Bolinhas", x, z, { rebirths = 2 }))
+		assert(close(rate, 1.2), "lóbulo: " .. rate)
+		x, z = atCell(14, 14) -- meio, fora dos lóbulos
+		rate = Z.multipliers(ctx("Coração", "Bolinhas", x, z, { rebirths = 2 }))
+		assert(close(rate, 1), "meio: " .. rate)
+	end)
+
+	test("Pino: cabeça só no círculo de cima (+30% coleta)", function()
+		local x, z = atCell(15, 7) -- cabeça
+		local rate = Z.multipliers(ctx("Pino", "Bolinhas", x, z, { rebirths = 1 }))
+		assert(close(rate, 1.3), "cabeça: " .. rate)
+		x, z = atCell(15, 19) -- corpo, fora da cabeça
+		rate = Z.multipliers(ctx("Pino", "Bolinhas", x, z, { rebirths = 1 }))
+		assert(close(rate, 1), "corpo: " .. rate)
+	end)
+
+	test("Gato: orelhas só nos triângulos de cima (+30% valor)", function()
+		local x, z = atCell(9, 5) -- orelha esquerda
+		local _, value = Z.multipliers(ctx("Gato", "Bolinhas", x, z, { rebirths = 2 }))
+		assert(close(value, 1.3), "orelha: " .. value)
+		x, z = atCell(14, 14) -- corpo, fora das orelhas
+		_, value = Z.multipliers(ctx("Gato", "Bolinhas", x, z, { rebirths = 2 }))
+		assert(close(value, 1), "corpo: " .. value)
+	end)
+
+	test("Serpentina: crista só no meio da faixa (+20% coleta)", function()
+		local x, z = atCell(14, 14) -- meio da faixa, na crista
+		local rate = Z.multipliers(ctx("Serpentina", "Bolinhas", x, z, { rebirths = 1 }))
+		assert(close(rate, 1.2), "crista: " .. rate)
+		x, z = atCell(14, 17) -- na faixa, mas fora da crista
+		rate = Z.multipliers(ctx("Serpentina", "Bolinhas", x, z, { rebirths = 1 }))
+		assert(close(rate, 1), "borda da faixa: " .. rate)
+	end)
+
+	test("Orgânica: spa só no círculo acoplado (+30% valor)", function()
+		local x, z = atCell(14, 23) -- spa
+		local _, value = Z.multipliers(ctx("Orgânica", "Bolinhas", x, z, { rebirths = 2 }))
+		assert(close(value, 1.3), "spa: " .. value)
+		x, z = atCell(14, 14) -- corpo, fora do spa
+		_, value = Z.multipliers(ctx("Orgânica", "Bolinhas", x, z, { rebirths = 2 }))
+		assert(close(value, 1), "corpo: " .. value)
+	end)
+
 	test("Doces: grudento (-10% coleta, +15% valor)", function()
 		local rate, value = Z.multipliers(ctx("Quadrada", "Doces", 0, 0))
 		assert(close(rate, 0.9) and close(value, 1.15))
@@ -167,7 +212,7 @@ return function(test: (string, () -> ()) -> ())
 		assert(close(rate, 1.15))
 	end)
 
-	test("gating: Cruz/Losango/Gelo/Ouro pedem rebirth 1 ou missões; L/Cristais/Planetas, rebirth 2", function()
+	test("gating: Cruz/Losango/Gelo/Ouro pedem rebirth 1 ou missões; L/Cristais/Planetas, rebirth 2; os orgânicos seguem a mesma escada", function()
 		assert(not Z.formatUnlocked("Cruz", 0, 0, 1))
 		assert(Z.formatUnlocked("Cruz", 1, 0, 1))
 		assert(Z.formatUnlocked("Cruz", 0, 8, 1))
@@ -177,6 +222,21 @@ return function(test: (string, () -> ()) -> ())
 		assert(not Z.formatUnlocked("L", 1, 0, 1))
 		assert(Z.formatUnlocked("L", 2, 0, 1))
 		assert(Z.formatUnlocked("L", 0, 18, 1))
+		-- orgânicos: Pino como a Cruz (rebirth 1 / 8 missões), Serpentina como o
+		-- Losango (rebirth 1 / 12), Orgânica e Coração como o L (rebirth 2 / 18),
+		-- Gato como os Planetas (rebirth 2 / 24)
+		assert(not Z.formatUnlocked("Pino", 0, 0, 1))
+		assert(Z.formatUnlocked("Pino", 1, 0, 1))
+		assert(Z.formatUnlocked("Pino", 0, 8, 1))
+		assert(not Z.formatUnlocked("Serpentina", 0, 11, 1))
+		assert(Z.formatUnlocked("Serpentina", 0, 12, 1))
+		assert(not Z.formatUnlocked("Orgânica", 1, 0, 1))
+		assert(Z.formatUnlocked("Orgânica", 2, 0, 1))
+		assert(Z.formatUnlocked("Orgânica", 0, 18, 1))
+		assert(not Z.formatUnlocked("Coração", 1, 0, 1))
+		assert(Z.formatUnlocked("Coração", 2, 0, 1))
+		assert(not Z.formatUnlocked("Gato", 0, 23, 1))
+		assert(Z.formatUnlocked("Gato", 0, 24, 1))
 		assert(not Z.themeUnlocked("Gelo", 0, 0, 1))
 		assert(Z.themeUnlocked("Gelo", 1, 0, 1))
 		assert(not Z.themeUnlocked("Planetas", 1, 0, 1))
@@ -237,14 +297,19 @@ return function(test: (string, () -> ()) -> ())
 	test("shapeForPhase continua determinístico e fases 1-2 são Quadrada", function()
 		assert(PoolShapes.shapeForPhase(1, 0) == "Quadrada")
 		assert(PoolShapes.shapeForPhase(2, 5) == "Quadrada")
-		assert(PoolShapes.shapeForPhase(3, 0) == "Cruz")
-		assert(PoolShapes.shapeForPhase(4, 0) == "Losango")
-		assert(PoolShapes.shapeForPhase(5, 0) == "L")
-		assert(PoolShapes.shapeForPhase(6, 0) == "Quadrada")
-		assert(PoolShapes.shapeForPhase(7, 0) == "Redonda")
-		assert(PoolShapes.shapeForPhase(8, 0) == "Retangular")
-		assert(PoolShapes.shapeForPhase(9, 0) == "Cruz")
-		assert(PoolShapes.shapeForPhase(3, 1) == "Redonda") -- cada rebirth desloca 4 casas
+		assert(PoolShapes.shapeForPhase(3, 0) == "Pino")
+		assert(PoolShapes.shapeForPhase(4, 0) == "Serpentina")
+		assert(PoolShapes.shapeForPhase(5, 0) == "Orgânica")
+		assert(PoolShapes.shapeForPhase(6, 0) == "L")
+		assert(PoolShapes.shapeForPhase(7, 0) == "Losango")
+		assert(PoolShapes.shapeForPhase(8, 0) == "Cruz")
+		assert(PoolShapes.shapeForPhase(9, 0) == "Retangular")
+		assert(PoolShapes.shapeForPhase(10, 0) == "Redonda")
+		assert(PoolShapes.shapeForPhase(11, 0) == "Quadrada")
+		assert(PoolShapes.shapeForPhase(12, 0) == "Coração")
+		assert(PoolShapes.shapeForPhase(13, 0) == "Gato")
+		assert(PoolShapes.shapeForPhase(14, 0) == "Pino")
+		assert(PoolShapes.shapeForPhase(3, 1) == "Gato") -- cada rebirth desloca 1 casa
 		for phase = 1, 30 do
 			assert(PoolShapes.shapeForPhase(phase, 0) == PoolShapes.shapeForPhase(phase, 0))
 		end

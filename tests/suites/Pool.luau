@@ -154,23 +154,76 @@ return function(test: (string, () -> ()) -> ())
 		end
 	end)
 
-	test("os formatos são 6, nesta ordem", function()
+	test("os formatos são 11, nesta ordem", function()
 		local list = PoolShapes.list()
-		assert(#list == 6)
+		assert(#list == 11)
 		assert(list[1] == "Quadrada" and list[2] == "Redonda" and list[3] == "Retangular" and list[4] == "Cruz"
-			and list[5] == "Losango" and list[6] == "L")
+			and list[5] == "Losango" and list[6] == "L" and list[7] == "Orgânica" and list[8] == "Serpentina"
+			and list[9] == "Pino" and list[10] == "Gato" and list[11] == "Coração")
 	end)
 
 	test("cada formato tem a quantidade esperada de células ativas", function()
-		local expected = { Quadrada = 784, Redonda = 616, Retangular = 448, Cruz = 384, Losango = 420, L = 343 }
+		local expected = { Quadrada = 784, Redonda = 616, Retangular = 448, Cruz = 384, Losango = 420, L = 343,
+			["Orgânica"] = 322, Serpentina = 232, Pino = 354, Gato = 366, ["Coração"] = 426 }
 		for name, count in expected do
 			local mask = PoolShapes.mask(name, 28)
 			assert(PoolShapes.activeCount(mask) == count, name .. ": " .. PoolShapes.activeCount(mask))
 		end
 	end)
 
+	-- célula (col, row) 1-based do ponto normalizado (u, v) — centro da célula mais próxima
+	local function cellAt(size: number, u: number, v: number): (number, number)
+		local half = size / 2
+		local col = math.floor(u * half + (size + 1) / 2 + 0.5)
+		local row = math.floor(v * half + (size + 1) / 2 + 0.5)
+		return col, row
+	end
+
+	test("os formatos orgânicos têm a silhueta certa (marcos dentro e fora)", function()
+		-- { formato, u, v, esperado }
+		local marks = {
+			{ "Orgânica", -0.05, 0.6, true }, -- centro do spa
+			{ "Orgânica", -0.55, 0.05, true }, -- lóbulo da esquerda
+			{ "Orgânica", 0, -0.9, false }, -- canto de cima vazio
+			{ "Serpentina", 0, 0, true }, -- meio da faixa
+			{ "Serpentina", 0.5, 0.42, true }, -- crista da curva
+			{ "Serpentina", 0, 0.5, false }, -- fora da faixa
+			{ "Serpentina", 0, -0.5, false }, -- fora da faixa
+			{ "Pino", 0, -0.55, true }, -- centro da cabeça
+			{ "Pino", 0, -0.2, true }, -- pescoço
+			{ "Pino", 0, 0.3, true }, -- corpo
+			{ "Pino", -0.8, -0.8, false }, -- canto de cima vazio
+			{ "Gato", -0.4, -0.7, true }, -- orelha esquerda
+			{ "Gato", 0.4, -0.7, true }, -- orelha direita
+			{ "Gato", 0, 0.05, true }, -- corpo
+			{ "Gato", -0.8, -0.8, false }, -- canto de cima vazio
+			{ "Coração", -0.46, -0.42, true }, -- lóbulo esquerdo
+			{ "Coração", 0.46, -0.42, true }, -- lóbulo direito
+			{ "Coração", 0, -0.42, false }, -- bico entre os lóbulos
+			{ "Coração", 0, 0.9, true }, -- ponta embaixo
+			{ "Coração", 0, 0, true }, -- meio (triângulo)
+			{ "Coração", -0.9, -0.9, false }, -- canto de cima vazio
+		}
+		for _, m in marks do
+			local name, u, v, want = m[1], m[2], m[3], m[4]
+			local col, row = cellAt(28, u, v)
+			local got = PoolShapes.contains(PoolShapes.mask(name, 28), col, row)
+			assert(got == want, name .. " (" .. u .. ", " .. v .. "): " .. tostring(got))
+		end
+	end)
+
+	test("os formatos orgânicos têm contagem sã em todos os tiers (20%-60% da grade)", function()
+		for _, size in { 28, 32, 36 } do
+			for _, name in { "Orgânica", "Serpentina", "Pino", "Gato", "Coração" } do
+				local count = PoolShapes.activeCount(PoolShapes.mask(name, size))
+				assert(count > size * size * 0.2 and count < size * size * 0.6,
+					name .. " " .. size .. ": " .. count)
+			end
+		end
+	end)
+
 	test("formatos simétricos giram 180 graus; o L espelha na diagonal", function()
-		for _, name in { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango" } do
+		for _, name in { "Quadrada", "Redonda", "Retangular", "Cruz", "Losango", "Serpentina" } do
 			local mask = PoolShapes.mask(name, 20)
 			for r = 1, 20 do
 				for c = 1, 20 do
@@ -182,6 +235,17 @@ return function(test: (string, () -> ()) -> ())
 		for r = 1, 20 do
 			for c = 1, 20 do
 				assert(l[r][c] == l[21 - c][21 - r], "L")
+			end
+		end
+	end)
+
+	test("Pino, Gato e Coração espelham na vertical (esquerda-direita)", function()
+		for _, name in { "Pino", "Gato", "Coração" } do
+			local mask = PoolShapes.mask(name, 20)
+			for r = 1, 20 do
+				for c = 1, 20 do
+					assert(mask[r][c] == mask[r][21 - c], name)
+				end
 			end
 		end
 	end)
@@ -204,14 +268,14 @@ return function(test: (string, () -> ()) -> ())
 		assert(PoolShapes.shapeForPhase(1, 0) == "Quadrada" and PoolShapes.shapeForPhase(2, 3) == "Quadrada",
 			"fases 1 e 2 são sempre Quadrada")
 		local seen: { [string]: boolean } = {}
-		for phase = 3, 8 do
+		for phase = 3, 13 do
 			seen[PoolShapes.shapeForPhase(phase, 0)] = true
 		end
 		local count = 0
 		for _ in seen do
 			count += 1
 		end
-		assert(count == 6, "fases 3-8 deviam cobrir os 6 formatos")
+		assert(count == 11, "fases 3-13 deviam cobrir os 11 formatos")
 		assert(PoolShapes.shapeForPhase(3, 1) ~= PoolShapes.shapeForPhase(3, 0), "rebirth muda o formato")
 	end)
 

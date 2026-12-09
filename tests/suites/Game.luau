@@ -112,7 +112,7 @@ return function(test: (string, () -> ()) -> ())
 		assert(s.pool.cells == PoolShapes.gridSizeForPhase(2))
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
 		assert(R.tryAdvance(s))
-		assert(s.phase == 3 and s.pool.shape == "Cruz", "a fase 3 é Cruz")
+		assert(s.phase == 3 and s.pool.shape == "Pino", "a fase 3 é Pino")
 		assert(s.pool.cells == PoolShapes.gridSizeForPhase(3))
 	end)
 
