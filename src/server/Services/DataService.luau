@@ -13,9 +13,12 @@ local RunService = game:GetService("RunService")
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 local ProfileManager = require(ReplicatedStorage.Shared.Logic.ProfileManager)
 local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
+local SpawnRules = require(ReplicatedStorage.Shared.Logic.SpawnRules)
 local SessionLock = require(ReplicatedStorage.Shared.Logic.SessionLock)
 local Logger = require(ReplicatedStorage.Shared.Util.Logger)
+local Net = require(ReplicatedStorage.Shared.Net)
 local GameService = require(script.Parent.GameService)
+local PlotService = require(script.Parent.PlotService)
 local TestMode = require(script.Parent.Parent.Lib.TestMode)
 
 local log = Logger.new("DataService")
@@ -73,7 +76,11 @@ local function saveProfile(player: Player, release: boolean): boolean
 	if not state or not manager then
 		return false
 	end
-	local status = manager:save(keyOf(player), Rules.serialize(state), release)
+	-- o lote vai junto no save (campo novo, ignorado por saves antigos na leitura):
+	-- é ele que faz quem volta entrar direto no lote dele, sem escolher de novo.
+	local data = Rules.serialize(state)
+	data.plot = PlotService.IndexOf(player)
+	local status = manager:save(keyOf(player), data, release)
 	if status == "lost" then
 		persistent[player] = nil
 		log:error("lock perdido, dados não gravados: " .. player.Name)
@@ -111,10 +118,20 @@ local function onAdded(player: Player)
 	if status == "ok" then
 		persistent[player] = true
 		log:info(string.format("perfil de %s %s; o progresso será salvo", player.Name, if data then "carregado" else "novo"))
+		-- Quem tem lote salvo volta direto para o lote dele (se ainda estiver livre
+		-- neste servidor); quem não tem lote — save antigo ou jogador novo — vai para
+		-- a praça e escolhe no menu. O claim é antes do Attach para o estado já nascer
+		-- com o lote certo (a piscina é enviada junto com o perfil).
+		local savedPlot = SpawnRules.savedPlot(data, Game.Server.Plots)
+		local restored = savedPlot ~= nil and PlotService.TryClaim(player, savedPlot)
 		GameService.Attach(player, Rules.deserialize(data), true)
+		if not restored then
+			Net.FireClient("OpenPlotChoice", player, PlotService.PlotStates())
+		end
 	elseif RunService:IsStudio() and cfg.StudioFallback then
 		log:warn("sem DataStore no Studio: jogando SEM salvar (ative 'Enable Studio Access to API Services')")
 		GameService.Attach(player, Rules.newState())
+		Net.FireClient("OpenPlotChoice", player, PlotService.PlotStates())
 	else
 		player:Kick("Não foi possível carregar seus dados. Eles estão seguros; tente entrar novamente.")
 	end

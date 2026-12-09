@@ -1,5 +1,9 @@
 --!strict
 -- Janela de melhorias e rebirth.
+--
+-- v0.17.0: fileiras com emblema maior, nome/efeito com fitText e botão de compra com
+-- preço que encolhe em vez de sair do botão; o Rebirth continua com cadeado/✦ e
+-- confirmação em dois toques.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,27 +24,32 @@ type Row = { name: TextLabel, effect: TextLabel, buy: TextButton }
 
 function UpgradeController.Start()
 	local count = #Game.Upgrades
-	local window = UI.modal("Upgrades", "Melhorias", 500, 76 + count * 78 + 72, C.green, "arrowUp")
+	local window = UI.modal("Upgrades", "Melhorias", 500, 76 + count * 80 + 72, C.green, "arrowUp")
 	local notify = UI.menuButton(1, "arrowUp", "Melhorar", C.green, window.toggle)
 	local body = window.body
 
 	local rows: { [string]: Row } = {}
 	for i, def in Game.Upgrades do
-		local row = UI.frame(body, UDim2.new(1, 0, 0, 70), UDim2.fromOffset(0, (i - 1) * 78), C.card, 14)
-		local badge = UI.frame(row, UDim2.fromOffset(54, 54), UDim2.fromOffset(8, 8), TINTS[def.Id] or C.blue, 14)
+		local row = UI.frame(body, UDim2.new(1, 0, 0, 72), UDim2.fromOffset(0, (i - 1) * 80), C.card, 14)
+		UI.stroke(row, C.line, 1.5)
+		local badge = UI.frame(row, UDim2.fromOffset(56, 56), UDim2.fromOffset(8, 8), TINTS[def.Id] or C.blue, 14)
 		UI.shade(badge)
 		UI.stroke(badge, C.ink, 2)
-		UI.icon(badge, ICONS[def.Id] or "star", 38, C.white, TINTS[def.Id] or C.blue, UDim2.fromScale(0.5, 0.5)).AnchorPoint =
+		UI.icon(badge, ICONS[def.Id] or "star", 40, C.white, TINTS[def.Id] or C.blue, UDim2.fromScale(0.5, 0.5)).AnchorPoint =
 			Vector2.new(0.5, 0.5)
-		local name = UI.label(row, UDim2.new(1, -210, 0, 24), UDim2.fromOffset(74, 12), 19, C.ink, UI.Title)
+		local name = UI.label(row, UDim2.new(1, -212, 0, 24), UDim2.fromOffset(76, 12), 19, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local effect = UI.label(row, UDim2.new(1, -210, 0, 20), UDim2.fromOffset(74, 39), 13, C.muted)
+		UI.fitText(name, 14)
+		local effect = UI.label(row, UDim2.new(1, -212, 0, 20), UDim2.fromOffset(76, 40), 13, C.muted)
 		effect.TextXAlignment = Enum.TextXAlignment.Left
-		local buy = UI.button(row, UDim2.fromOffset(116, 46), UDim2.new(1, -126, 0, 12), C.gray, function()
+		UI.fitText(effect, 11)
+		local buy = UI.button(row, UDim2.fromOffset(120, 48), UDim2.new(1, -130, 0, 12), C.gray, function()
 			UI.pulse(row)
 			UI.flash(buy)
 			Net.FireServer("BuyUpgrade", def.Id)
 		end)
+		buy.TextSize = 18
+		UI.fitText(buy, 12)
 		rows[def.Id] = { name = name, effect = effect, buy = buy }
 	end
 
@@ -84,6 +93,8 @@ function UpgradeController.Start()
 		end
 		renderRebirth()
 	end)
+	rebirth.TextSize = 18
+	UI.fitText(rebirth, 13)
 	lockIcon = UI.attachIcon(rebirth, "lock", 24, C.white, C.gray)
 	sparkleIcon = UI.attachIcon(rebirth, "sparkle", 24, C.white, C.purple)
 	lockIcon.Visible = true

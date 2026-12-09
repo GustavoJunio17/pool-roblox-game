@@ -135,7 +135,7 @@ end
 
 local function settingsWindow(): () -> ()
 	local C = UI.Colors
-	local window = UI.modal("Settings", "Som", 420, 240, C.purple, "gear")
+	local window = UI.modal("Settings", "Som", 420, 268, C.purple, "gear")
 	UI.menuButton(6, "gear", "Som", C.purple, window.toggle)
 
 	local redraws: { () -> () } = {}
@@ -146,11 +146,13 @@ local function settingsWindow(): () -> ()
 	end
 
 	local function row(y: number, key: "music" | "sfx", iconKind: string, caption: string)
-		local card = UI.frame(window.body, UDim2.new(1, 0, 0, 66), UDim2.fromOffset(0, y))
-		UI.badge(card, 40, UDim2.fromOffset(12, 13), if key == "music" then C.purple else C.aqua, iconKind)
-		local name = UI.label(card, UDim2.fromOffset(200, 24), UDim2.fromOffset(60, 21), 17, C.ink, UI.Title)
+		local card = UI.frame(window.body, UDim2.new(1, 0, 0, 72), UDim2.fromOffset(0, y))
+		UI.stroke(card, C.line, 1.5)
+		UI.badge(card, 44, UDim2.fromOffset(12, 14), if key == "music" then C.purple else C.aqua, iconKind)
+		local name = UI.label(card, UDim2.fromOffset(200, 24), UDim2.fromOffset(64, 10), 18, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = caption
+		UI.fitText(name, 13)
 
 		local last = if key == "music" then 5 else 8 -- volume para onde volta ao religar
 		local toggle: TextButton
@@ -164,12 +166,14 @@ local function settingsWindow(): () -> ()
 			render()
 			Net.FireServer("SetSettings", volumes.music, volumes.sfx)
 		end
-		toggle = UI.button(card, UDim2.fromOffset(100, 26), UDim2.new(1, -110, 0, 6), C.green, function()
+		toggle = UI.button(card, UDim2.fromOffset(104, 28), UDim2.new(1, -116, 0, 8), C.green, function()
 			set(if volumes[key] > 0 then 0 else last)
 		end)
 		toggle.TextSize = 14
+		UI.fitText(toggle, 11)
 		for i = 1, 10 do
-			local segment = UI.button(card, UDim2.new(0.1, -5, 0, 22), UDim2.new((i - 1) * 0.1, 6 - i, 0, 36), C.gray, function()
+			-- 10 segmentos de 33px com 4px de vão, dentro do cartão (largura útil 368px)
+			local segment = UI.button(card, UDim2.fromOffset(33, 20), UDim2.fromOffset(12 + (i - 1) * 37, 42), C.gray, function()
 				set(i)
 			end)
 			segments[i] = segment
@@ -185,7 +189,10 @@ local function settingsWindow(): () -> ()
 	end
 
 	row(0, "music", "music", "Música")
-	row(76, "sfx", "sparkle", "Efeitos")
+	row(80, "sfx", "sparkle", "Efeitos")
+	local note = UI.label(window.body, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 162), 12, C.muted)
+	note.Text = "Os volumes são salvos no seu perfil."
+	UI.fitText(note, 10)
 	render()
 	return render
 end

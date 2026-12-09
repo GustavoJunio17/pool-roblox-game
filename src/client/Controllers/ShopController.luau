@@ -1,6 +1,10 @@
 --!strict
 -- Loja: impulsos (gemas), visuais do sugador e rastros (moedas ou gemas), passes e produtos (Robux). Só envia
 -- o pedido; quem cobra e libera é o servidor.
+--
+-- v0.17.0: cartões de impulso/visuais com nome e descrição com fitText e altura para 2 linhas;
+-- fileiras de passes/produtos com descrição em 2 linhas e botão de preço que encolhe;
+-- abas no novo visual (ativa na cor da loja).
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -25,12 +29,13 @@ local function rgb(c: { number }): Color3
 end
 
 local function boostsPage(page: Frame)
-	local grid = UI.scroll(page, UDim2.fromScale(1, 1), UDim2.new(), UDim2.fromOffset(262, 144))
+	local grid = UI.scroll(page, UDim2.fromScale(1, 1), UDim2.new(), UDim2.fromOffset(262, 148))
 	local timers: { [string]: TextLabel } = {}
 	local buttons: { [string]: TextButton } = {}
 	for i, boost in Game.Boosts do
 		local card = UI.frame(grid, UDim2.new(), UDim2.new(), C.card, 16)
 		card.LayoutOrder = i
+		UI.stroke(card, C.line, 1.5)
 		local badge = UI.frame(card, UDim2.fromOffset(60, 60), UDim2.fromOffset(10, 10), BOOST_TINTS[boost.Id], 16)
 		UI.shade(badge)
 		UI.stroke(badge, C.ink, 2)
@@ -39,7 +44,8 @@ local function boostsPage(page: Frame)
 		local name = UI.label(card, UDim2.new(1, -84, 0, 22), UDim2.fromOffset(78, 12), 17, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = boost.Name
-		local description = UI.label(card, UDim2.new(1, -84, 0, 34), UDim2.fromOffset(78, 36), 12, C.muted)
+		UI.fitText(name, 13)
+		local description = UI.label(card, UDim2.new(1, -84, 0, 32), UDim2.fromOffset(78, 36), 12, C.muted)
 		description.TextXAlignment = Enum.TextXAlignment.Left
 		description.TextWrapped = true
 		description.Text = string.format("%s por %d min", boost.Description, boost.Seconds // 60)
@@ -51,6 +57,8 @@ local function boostsPage(page: Frame)
 		end)
 		UI.attachIcon(buy, "gem", 20, C.white, C.green)
 		buy.Text = tostring(boost.Gems)
+		buy.TextSize = 18
+		UI.fitText(buy, 12)
 		buttons[boost.Id] = buy
 	end
 	-- o servidor só manda o estado quando algo muda: a contagem corre aqui
@@ -79,9 +87,8 @@ end
 
 -- Seção de visuais de um tipo ("Skin" ou "Trail") dentro da página de Visuais.
 local function cosmeticsSection(list: Instance, slot: string, title: string, buttons: { [string]: TextButton }, icons: { [string]: { crown: Frame, gem: Frame } })
-	local header = UI.label(list, UDim2.new(1, 0, 0, 24), UDim2.new(), 18, C.ink, UI.Title)
+	local header = UI.subhead(list, UDim2.new(1, 0, 0, 24), UDim2.new(), title)
 	header.TextXAlignment = Enum.TextXAlignment.Left
-	header.Text = title
 	local count = 0
 	for _, item in Game.Cosmetics do
 		if item.Slot == slot then
@@ -89,9 +96,9 @@ local function cosmeticsSection(list: Instance, slot: string, title: string, but
 		end
 	end
 	local rows = math.ceil(count / 3)
-	local grid = UI.group(list, UDim2.new(1, 0, 0, rows * 140 + (rows - 1) * 10), UDim2.new())
+	local grid = UI.group(list, UDim2.new(1, 0, 0, rows * 144 + (rows - 1) * 10), UDim2.new())
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(172, 140)
+	layout.CellSize = UDim2.fromOffset(172, 144)
 	layout.CellPadding = UDim2.fromOffset(10, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
@@ -103,17 +110,21 @@ local function cosmeticsSection(list: Instance, slot: string, title: string, but
 		order += 1
 		local card = UI.frame(grid, UDim2.new(), UDim2.new(), C.card, 16)
 		card.LayoutOrder = order
+		UI.stroke(card, C.line, 1.5)
 		local swatch = UI.frame(card, UDim2.new(1, -20, 0, 54), UDim2.fromOffset(10, 10), Color3.new(1, 1, 1), 12)
 		UI.stroke(swatch, C.ink, 2)
 		local gradient = Instance.new("UIGradient")
 		gradient.Rotation = 20
 		gradient.Color = ColorSequence.new(rgb(item.Body), rgb(item.Hose))
 		gradient.Parent = swatch
-		UI.outlined(card, UDim2.new(1, -10, 0, 22), UDim2.fromOffset(5, 68), 16).Text = item.Name
+		local itemName = UI.outlined(card, UDim2.new(1, -10, 0, 22), UDim2.fromOffset(5, 68), 16)
+		itemName.Text = item.Name
+		UI.fitText(itemName, 12)
 		local button = UI.button(card, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -44), C.gray, function()
 			Net.FireServer("UseCosmetic", item.Id)
 		end)
 		button.TextSize = 16
+		UI.fitText(button, 11)
 		buttons[item.Id] = button
 		local crown = UI.attachIcon(button, "crown", 20, C.white, C.gold)
 		crown.Visible = false
@@ -168,22 +179,28 @@ local function visualsPage(page: Frame)
 	end)
 end
 
--- Linha de item pago com Robux. Retorna o botão e a descrição.
+-- Linha de item pago com Robux. Retorna o botão e a descrição. A descrição tem altura
+-- para 2 linhas (a mais longa é a do passe Colecionador, com 72 caracteres).
 local function robuxRow(list: Instance, order: number, icon: string, tint: Color3, title: string, text: string, onClick: () -> ()): (TextButton, TextLabel)
-	local row = UI.frame(list, UDim2.new(1, 0, 0, 76), UDim2.new(), C.card, 14)
+	local row = UI.frame(list, UDim2.new(1, 0, 0, 80), UDim2.new(), C.card, 14)
 	row.LayoutOrder = order
-	local badge = UI.frame(row, UDim2.fromOffset(56, 56), UDim2.fromOffset(10, 10), tint, 14)
+	UI.stroke(row, C.line, 1.5)
+	local badge = UI.frame(row, UDim2.fromOffset(58, 58), UDim2.fromOffset(10, 11), tint, 14)
 	UI.shade(badge)
 	UI.stroke(badge, C.ink, 2)
-	UI.icon(badge, icon, 40, C.white, tint, UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
-	local name = UI.label(row, UDim2.new(1, -212, 0, 24), UDim2.fromOffset(78, 10), 19, C.ink, UI.Title)
+	UI.icon(badge, icon, 42, C.white, tint, UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
+	local name = UI.label(row, UDim2.new(1, -212, 0, 24), UDim2.fromOffset(80, 10), 19, C.ink, UI.Title)
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	name.Text = title
-	local description = UI.label(row, UDim2.new(1, -212, 0, 34), UDim2.fromOffset(78, 36), 12, C.muted)
+	UI.fitText(name, 14)
+	local description = UI.label(row, UDim2.new(1, -212, 0, 36), UDim2.fromOffset(80, 36), 12, C.muted)
 	description.TextXAlignment = Enum.TextXAlignment.Left
 	description.TextWrapped = true
 	description.Text = text
-	return UI.button(row, UDim2.fromOffset(118, 46), UDim2.new(1, -128, 0, 15), C.gray, onClick), description
+	local button = UI.button(row, UDim2.fromOffset(120, 48), UDim2.new(1, -130, 0, 16), C.gray, onClick)
+	button.TextSize = 18
+	UI.fitText(button, 12)
+	return button, description
 end
 
 -- Mostra o preço que está no Roblox assim que ele responder.
@@ -203,6 +220,7 @@ local function passesPage(page: Frame)
 	local list = UI.scroll(page, UDim2.new(1, 0, 1, -24), UDim2.new())
 	local note = UI.label(page, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20), 12, C.muted)
 	note.Text = "Quem usa passe não entra no ranking de tempo."
+	UI.fitText(note, 10)
 
 	local owned: { [string]: boolean } = {}
 	local buttons: { [string]: TextButton } = {}
@@ -251,6 +269,7 @@ local function productsPage(page: Frame)
 	local list = UI.scroll(page, UDim2.new(1, 0, 1, -24), UDim2.new())
 	local note = UI.label(page, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20), 12, C.muted)
 	note.Text = "Rebirth zera as moedas. Quem compra não entra no ranking de tempo."
+	UI.fitText(note, 10)
 
 	local coins: { [string]: TextLabel } = {}
 	for i, product in Game.Shop.Products do

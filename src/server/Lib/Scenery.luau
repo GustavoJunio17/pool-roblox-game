@@ -537,15 +537,55 @@ local function hall(parent: Instance, hallX: number)
 	surfaceText(title, "HALL DA FAMA", YELLOW)
 end
 
--- Praça central, cerca, morros e árvores em volta do parque.
-function Scenery.park(parent: Instance, playX: number, playZ: number, slideSpec: Slide.Spec, hallX: number)
-	local rng = Random.new(2026)
-
-	block(parent, Vector3.new(300, 0.2, 24), CFrame.new(0, 0.1, 0), STONE, Enum.Material.Cobblestone, true)
-	for _, side in { -1, 1 } do
-		block(parent, Vector3.new(300, 0.3, 1), CFrame.new(0, 0.15, side * 12.5), BLUE, Smooth, true)
+-- Praça central (v0.17.0): piso redondo de pedra ao redor do chafariz, com postes e
+-- bancos virados para ele. É aqui que o jogador nasce e escolhe a piscina. Custo:
+-- ~90 parts fixas (piso, 4 postes, 4 bancos), sem luzes nem scripts — o mapa maior
+-- não pesa no FPS por aqui; os caminhos abaixo são só 8 parts.
+function Scenery.plaza(parent: Instance, radius: number)
+	local at = CFrame.new(0, 0, 0)
+	column(parent, radius * 2 + 1.6, 0.32, at * CFrame.new(0, 0.16, 0), BLUE, Enum.Material.Marble, true)
+	column(parent, radius * 2, 0.3, at * CFrame.new(0, 0.15, 0), Color3.fromRGB(225, 222, 214), Enum.Material.Marble, true)
+	for i = 0, 3 do
+		local angle = i * math.pi / 2
+		local lx, lz = math.cos(angle) * (radius - 8), math.sin(angle) * (radius - 8)
+		lamp(parent, lx, lz)
+		local bx, bz = math.cos(angle + math.pi / 4) * (radius - 10), math.sin(angle + math.pi / 4) * (radius - 10)
+		bench(parent, CFrame.new(bx, 0.2, bz) * CFrame.Angles(0, math.atan2(-bx, -bz), 0))
 	end
-	local posts = { -132, -90, -48, 48, 90, 132 }
+end
+
+-- Caminhos de pedra da rua até a área de venda de cada lote: o jogador vê para onde ir
+-- a partir da praça. Uma peça por caminho (8 no total); o deck do lote já liga a venda
+-- à piscina. O caminho fica 0,05 mais baixo que o deck para não piscar onde se cruzam.
+function Scenery.paths(parent: Instance, plots: { any })
+	local streetEdge = 12
+	for _, plot in plots do
+		local from = plot.front * streetEdge
+		local to = plot.sellZ
+		local length = math.abs(to - from)
+		if length > 1 then
+			block(parent, Vector3.new(8, 0.2, length), CFrame.new(plot.x, 0.05, (from + to) / 2),
+				STONE, Enum.Material.Cobblestone, true)
+		end
+	end
+end
+
+-- Praça central, cerca, morros e árvores em volta do parque.
+-- `plots` são os lotes ({ x, z, front, sellX, sellZ, rx, rz } — rx/rz é o retângulo
+-- reservado do lote, para nenhuma árvore nascer em cima de piscina, deck ou jardim).
+function Scenery.park(parent: Instance, playX: number, playZ: number, slideSpec: Slide.Spec, hallX: number, plots: { any })
+	local rng = Random.new(2026)
+	local edgeX, edgeZ = playX - 4, playZ - 4
+
+	-- rua central: vai de cerca a cerca (antes tinha 300 studs e parava no meio do mapa)
+	block(parent, Vector3.new(edgeX * 2, 0.2, 24), CFrame.new(0, 0.1, 0), STONE, Enum.Material.Cobblestone, true)
+	for _, side in { -1, 1 } do
+		block(parent, Vector3.new(edgeX * 2, 0.3, 1), CFrame.new(0, 0.15, side * 12.5), BLUE, Smooth, true)
+	end
+	local posts = {}
+	for _, f in { -0.78, -0.49, -0.21, 0.21, 0.49, 0.78 } do
+		table.insert(posts, math.floor(f * playX))
+	end
 	for _, x in posts do
 		lamp(parent, x, -11)
 		lamp(parent, x, 11)
@@ -559,13 +599,14 @@ function Scenery.park(parent: Instance, playX: number, playZ: number, slideSpec:
 		end
 	end
 
-	-- bancos e vasos nos intervalos entre as entradas das piscinas
-	for _, x in { -80, -64, 64, 80 } do
+	-- bancos e vasos ao longo da rua, fora dos caminhos dos lotes (que passam em
+	-- x = ±80 e ±240): bancos em ±120/±168, vasos em ±36/±132/±264
+	for _, x in { -168, -120, 120, 168 } do
 		for _, side in { -1, 1 } do
 			bench(parent, CFrame.new(x, 0.2, side * 10.4) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0))
 		end
 	end
-	for _, x in { -126, -54, -18, 18, 54, 126 } do
+	for _, x in { -264, -132, -36, 36, 132, 264 } do
 		for _, side in { -1, 1 } do
 			planter(parent, x, side * 10.4, rng)
 		end
@@ -582,13 +623,14 @@ function Scenery.park(parent: Instance, playX: number, playZ: number, slideSpec:
 	end
 
 	hall(parent, hallX)
-	gate(parent, -146)
-	gate(parent, 146)
+	gate(parent, -(edgeX - 6))
+	gate(parent, edgeX - 6)
+	Scenery.plaza(parent, 48)
+	Scenery.paths(parent, plots)
 	fountain(parent, 0, 0)
 	slide(parent, slideSpec)
 
 	-- cerca
-	local edgeX, edgeZ = playX - 4, playZ - 4
 	local function fence(from: Vector3, to: Vector3)
 		local length = (to - from).Magnitude
 		local count = math.floor(length / 8)
@@ -618,11 +660,21 @@ function Scenery.park(parent: Instance, playX: number, playZ: number, slideSpec:
 		wall.CanQuery = false
 	end
 
-	-- árvores perto da cerca e morros logo depois dela
+	-- árvores perto da cerca e morros logo depois dela; nenhuma nasce dentro do
+	-- retângulo reservado de um lote (piscina, deck, jardim), mesmo que o espaçamento mude
 	for x = -edgeX + 14, edgeX - 14, 26 do
 		for _, side in { -1, 1 } do
 			local tx, tz = x + rng:NextNumber(-6, 6), side * (edgeZ - rng:NextNumber(4, 14))
-			tree(parent, tx, tz, rng)
+			local inside = false
+			for _, plot in plots do
+				if math.abs(tx - plot.x) <= plot.rx and math.abs(tz - plot.z) <= plot.rz then
+					inside = true
+					break
+				end
+			end
+			if not inside then
+				tree(parent, tx, tz, rng)
+			end
 		end
 	end
 	for i = 0, 27 do

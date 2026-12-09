@@ -1,7 +1,15 @@
 --!strict
--- Peças da interface, para todas as telas terem a mesma cara: painéis claros com contorno escuro
--- grosso, botões coloridos "de bala" com texto contornado, abas, janelas que se abrem uma de cada
--- vez e o menu lateral em duas colunas.
+-- Peças da interface, para todas as telas terem a mesma cara: painéis claros com contorno escuro,
+-- botões coloridos "de bala" com texto contornado, abas, janelas que se abrem uma de cada vez e o
+-- menu lateral em coluna.
+--
+-- v0.17.0: sistema visual refeito. Escala tipográfica única (UI.Type), padding real em tudo
+-- (UI.pad), cantos/sombras consistentes, estados de botão (hover, pressionado, desabilitado,
+-- selecionado) e, principalmente, texto que nunca estoura o fundo: todo texto dinâmico usa
+-- UI.fitText (TextScaled + UITextSizeConstraint: encolhe até caber, nunca sai do quadrado) e os
+-- painéis que dependem do texto mais longo (toast, faixa de alerta) medem o texto com
+-- TextService (UI.measure) antes de dimensionar. Textos de várias linhas usam TextWrapped com
+-- altura para o pior caso.
 --
 -- ÍCONES: a UI não usa emojis. `UI.icon` desenha cada ícone com formas (Frames com UICorner,
 -- rotações e glifos de texto como ★ ◆ ● ▲ ✓ ✕) e `UI.iconForEmoji` traduz os ícones que ainda
@@ -10,6 +18,7 @@
 -- (ícones em imagem), basta trocar o desenho dentro de `UI.icon` — os chamadores não mudam.
 
 local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local UI = {}
@@ -18,6 +27,7 @@ UI.Colors = {
 	ink = Color3.fromRGB(35, 42, 74), -- contornos e texto
 	panel = Color3.fromRGB(250, 252, 255), -- fundo dos painéis
 	card = Color3.fromRGB(228, 238, 255), -- blocos dentro dos painéis
+	line = Color3.fromRGB(205, 216, 240), -- divisórias e contornos suaves
 	muted = Color3.fromRGB(100, 115, 160),
 	white = Color3.new(1, 1, 1),
 	aqua = Color3.fromRGB(35, 195, 245),
@@ -34,10 +44,88 @@ UI.Colors = {
 UI.Title = Enum.Font.FredokaOne
 UI.Body = Enum.Font.GothamBold
 
+-- Escala tipográfica única: todo texto da UI usa um destes tamanhos (o máximo; UI.fitText
+-- só encolhe a partir daqui quando o texto é longo demais para o espaço).
+UI.Type = {
+	hero = 28, -- títulos de janela e números de destaque
+	title = 22, -- títulos de seção
+	subtitle = 18, -- títulos de painel e nomes de fileira
+	body = 16, -- texto principal de botões e cartões
+	small = 14, -- texto secundário
+	caption = 13, -- descrições e notas
+	micro = 11, -- rótulos e contadores pequenos
+}
+
 local C = UI.Colors
 
 function UI.tween(target: Instance, seconds: number, goal: { [string]: any }, style: Enum.EasingStyle?)
 	TweenService:Create(target, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad), goal):Play()
+end
+
+--------------------------------------------------------------------------------
+-- Medição e encaixe de texto (o mecanismo anti-estouro)
+--------------------------------------------------------------------------------
+
+-- Largura real de um texto numa fonte/tamanho, para dimensionar o painel pelo texto
+-- mais longo (toast, faixa de alerta) em vez de adivinhar.
+function UI.measure(text: string, font: Enum.Font, size: number): number
+	local ok, bounds = pcall(function()
+		return TextService:GetTextSize(text, size, font, Vector2.new(100000, 100000))
+	end)
+	if ok and bounds then
+		return bounds.X
+	end
+	return #text * size * 0.6
+end
+
+-- Padding real dentro de um Frame/TextLabel/TextButton (não é margem desenhada à mão).
+function UI.pad(target: Instance, left: number, top: number, right: number, bottom: number): UIPadding
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft = UDim.new(0, left)
+	p.PaddingTop = UDim.new(0, top)
+	p.PaddingRight = UDim.new(0, right)
+	p.PaddingBottom = UDim.new(0, bottom)
+	p.Parent = target
+	return p
+end
+
+-- Encolhe o texto até caber no espaço do rótulo/botão, sem nunca sair dele: TextScaled
+-- reduz a fonte até o texto caber na largura E na altura, e o UITextSizeConstraint
+-- trava o tamanho entre o de desenho (TextSize atual, o máximo) e `minSize`. O chamador
+-- define o TextSize antes de chamar; o texto nunca é cortado nem encosta na borda.
+-- Para texto de várias linhas, prefira TextWrapped com altura suficiente a fitText.
+function UI.fitText(label: TextLabel | TextButton, minSize: number?): TextLabel | TextButton
+	local constraint = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if not constraint then
+		constraint = Instance.new("UITextSizeConstraint")
+		constraint.Parent = label
+	end
+	constraint.MaxTextSize = label.TextSize
+	constraint.MinTextSize = minSize or 10
+	label.TextScaled = true
+	return label
+end
+
+-- Sombra suave embaixo do painel: um Frame irmão, com o mesmo tamanho/posição do alvo
+-- e 4px para baixo, atrás dele (ZIndex menor). Só use dentro de um grupo com UI.fit e
+-- num alvo sem UIPadding próprio — assim a sombra escala junto com o alvo.
+function UI.shadow(target: GuiObject, radius: number?): Frame?
+	local parent = target.Parent
+	if not parent then
+		return nil
+	end
+	local s = Instance.new("Frame")
+	s.Name = "Shadow"
+	s.Size = target.Size
+	s.Position = target.Position + UDim2.fromOffset(0, 4)
+	s.AnchorPoint = target.AnchorPoint
+	s.BackgroundColor3 = Color3.new(0, 0, 0)
+	s.BackgroundTransparency = 0.82
+	s.BorderSizePixel = 0
+	s.ZIndex = math.max(0, (target.ZIndex or 1) - 1)
+	s.Parent = parent
+	UI.corner(s, radius or 14)
+	return s
 end
 
 -- Pulso rápido de confirmação num cartão ou botão (ao comprar, resgatar ou colocar
@@ -82,10 +170,13 @@ function UI.flash(button: TextButton)
 end
 
 -- Cor de botão por estado: verde (ou a cor ativa) quando dá para usar, cinza quando não.
--- É o mesmo padrão que os controladores já usavam espalhado; centralizado aqui para todas
--- as telas terem o mesmo "desabilitado".
+-- Desabilitado também some um pouco o texto e não responde ao toque, para o jogador não
+-- tocar num botão que não faz nada. É o mesmo padrão que os controladores já usavam
+-- espalhado; centralizado aqui para todas as telas terem o mesmo "desabilitado".
 function UI.setAfford(button: TextButton, can: boolean, active: Color3)
 	button.BackgroundColor3 = if can then active else C.gray
+	button.TextTransparency = if can then 0 else 0.35
+	button.Active = can
 end
 
 --------------------------------------------------------------------------------
@@ -438,6 +529,15 @@ function UI.card(parent: Instance, size: UDim2, position: UDim2): Frame
 	return f
 end
 
+-- Painel claro com contorno e sombra embaixo: para os painéis que flutuam sobre o jogo
+-- dentro de um grupo com UI.fit (ex.: a carteira). A sombra é irmã do painel, então o
+-- painel não pode ter UIPadding próprio.
+function UI.panel(parent: Instance, size: UDim2, position: UDim2): Frame
+	local f = UI.card(parent, size, position)
+	UI.shadow(f, 16)
+	return f
+end
+
 function UI.label(parent: Instance, size: UDim2, position: UDim2, textSize: number, color: Color3?, font: Enum.Font?): TextLabel
 	local t = Instance.new("TextLabel")
 	t.Size = size
@@ -450,6 +550,16 @@ function UI.label(parent: Instance, size: UDim2, position: UDim2, textSize: numb
 	t.TextTruncate = Enum.TextTruncate.AtEnd
 	t.Text = ""
 	t.Parent = parent
+	return t
+end
+
+-- Título de seção dentro de uma janela (ex.: "Sugador", "Rastros"): alinhado à esquerda,
+-- com fitText para nunca estourar a largura.
+function UI.subhead(parent: Instance, size: UDim2, position: UDim2, text: string): TextLabel
+	local t = UI.label(parent, size, position, UI.Type.subtitle, C.ink, UI.Title)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.Text = text
+	UI.fitText(t, UI.Type.caption)
 	return t
 end
 
@@ -504,14 +614,22 @@ function UI.button(parent: Instance, size: UDim2, position: UDim2, color: Color3
 end
 
 -- Barra de progresso com texto por cima e um emblema de ícone na ponta esquerda.
+-- O texto tem padding real (não passa por baixo do emblema) e fitText, então legendas
+-- longas ("Faltam 2.000.000 planetas") encolhem em vez de sair do trilho.
 -- Retorna a função que a atualiza.
 function UI.bar(parent: Instance, size: UDim2, position: UDim2, color: Color3, iconKind: string?): (number, string) -> ()
 	local back = UI.frame(parent, size, position, Color3.fromRGB(190, 202, 230), 10)
 	UI.stroke(back, C.ink, 2)
 	local fill = UI.frame(back, UDim2.fromScale(0, 1), UDim2.fromScale(0, 0), color, 10)
 	UI.shade(fill)
-	local text = UI.outlined(back, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 14)
+	local text = UI.outlined(back, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 15)
 	text.ZIndex = 2
+	if iconKind then
+		UI.pad(text, 42, 0, 10, 0)
+	else
+		UI.pad(text, 8, 0, 8, 0)
+	end
+	UI.fitText(text, 10)
 	if iconKind then
 		local badge = UI.frame(back, UDim2.fromOffset(34, 34), UDim2.fromOffset(-8, -3), C.white, 17)
 		UI.stroke(badge, C.ink, 2)
@@ -560,26 +678,59 @@ function UI.scroll(parent: Instance, size: UDim2, position: UDim2, cell: UDim2?)
 	return s
 end
 
--- Abas no topo de uma janela. Retorna uma página por nome.
+-- Abas no topo de uma janela. A aba ativa leva a cor da janela com texto branco; as
+-- outras ficam claras com texto suave. Retorna uma página por nome.
 function UI.tabs(parent: Instance, names: { string }, color: Color3): { Frame }
 	local pages: { Frame } = {}
 	local buttons: { TextButton } = {}
 	local function select(index: number)
 		for i, page in pages do
 			page.Visible = i == index
-			buttons[i].BackgroundColor3 = if i == index then color else C.gray
+			local b = buttons[i]
+			local active = i == index
+			b.BackgroundColor3 = if active then color else Color3.fromRGB(223, 231, 248)
+			b.TextColor3 = if active then C.white else C.muted
+			b.TextStrokeTransparency = if active then 0 else 1
+			local stroke = b:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = if active then C.ink else C.line
+				stroke.Thickness = if active then 2.5 else 1.5
+			end
 		end
 	end
 	local count = #names
 	for i, name in names do
-		local b = UI.button(parent, UDim2.new(1 / count, -8, 0, 34), UDim2.new((i - 1) / count, 4, 0, 2), C.gray, function()
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1 / count, -8, 0, 36)
+		b.Position = UDim2.new((i - 1) / count, 4, 0, 2)
+		b.BackgroundColor3 = C.gray
+		b.BorderSizePixel = 0
+		b.AutoButtonColor = false
+		b.Font = UI.Title
+		b.TextSize = 16
+		b.TextColor3 = C.white
+		b.TextStrokeColor3 = C.ink
+		b.TextStrokeTransparency = 0
+		b.Text = name
+		b.Parent = parent
+		UI.corner(b, 12)
+		UI.stroke(b, C.ink, 2)
+		UI.fitText(b, 11)
+		local scale = Instance.new("UIScale")
+		scale.Name = "Press"
+		scale.Parent = b
+		b.MouseEnter:Connect(function()
+			UI.tween(scale, 0.09, { Scale = 1.04 })
+		end)
+		b.MouseLeave:Connect(function()
+			UI.tween(scale, 0.09, { Scale = 1 })
+		end)
+		b.Activated:Connect(function()
 			select(i)
 			UI.pulse(b)
 		end)
-		b.Text = name
-		b.TextSize = 16
 		buttons[i] = b
-		pages[i] = UI.group(parent, UDim2.new(1, 0, 1, -46), UDim2.fromOffset(0, 46))
+		pages[i] = UI.group(parent, UDim2.new(1, 0, 1, -44), UDim2.fromOffset(0, 44))
 	end
 	select(1)
 	return pages
@@ -628,43 +779,60 @@ export type Modal = {
 local openModal: (() -> ())? = nil
 
 -- Janela central com título e X. Abrir uma fecha a outra. `iconKind` desenha o ícone
--- da janela no cabeçalho, à esquerda do título.
+-- da janela no cabeçalho, à esquerda do título. Um fundo escuro atrás da janela foca a
+-- atenção e fechar com um toque fora também fecha a janela.
 function UI.modal(name: string, title: string, width: number, height: number, accent: Color3, iconKind: string?): Modal
 	local gui = UI.screen(name, 6)
-	local root = UI.frame(gui, UDim2.fromOffset(width, height), UDim2.fromScale(0.5, 0.52), C.panel, 22)
+
+	local backdrop = Instance.new("TextButton")
+	backdrop.Name = "Backdrop"
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+	backdrop.BackgroundTransparency = 0.72
+	backdrop.BorderSizePixel = 0
+	backdrop.AutoButtonColor = false
+	backdrop.Text = ""
+	backdrop.Visible = false
+	backdrop.ZIndex = 1
+	backdrop.Parent = gui
+
+	local root = UI.frame(gui, UDim2.fromOffset(width, height), UDim2.fromScale(0.5, 0.52), C.panel, 20)
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
 	root.Visible = false
 	root.Active = true
+	root.ZIndex = 2
 	UI.stroke(root, C.ink, 4)
 
 	-- escala da tela vezes a animação de abrir
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
 
-	local header = UI.frame(root, UDim2.new(1, 0, 0, 54), UDim2.new(), accent, 22)
+	local header = UI.frame(root, UDim2.new(1, 0, 0, 56), UDim2.new(), accent, 20)
 	UI.shade(header)
-	local titleOffset = 20
+	local titleOffset = 16
 	if iconKind then
-		local badge = UI.frame(header, UDim2.fromOffset(40, 40), UDim2.fromOffset(12, 7), C.white, 20)
+		local badge = UI.frame(header, UDim2.fromOffset(40, 40), UDim2.fromOffset(12, 8), C.white, 20)
 		UI.stroke(badge, C.ink, 2)
 		UI.icon(badge, iconKind, 30, accent, C.white, UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
-		titleOffset = 62
+		titleOffset = 60
 	end
-	local heading = UI.outlined(header, UDim2.new(1, -80, 1, 0), UDim2.fromOffset(titleOffset, 0), 28)
+	local heading = UI.outlined(header, UDim2.new(1, -116, 1, 0), UDim2.fromOffset(titleOffset, 0), 26)
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	heading.Text = title
+	UI.fitText(heading, 16)
 
-	local body = UI.group(root, UDim2.new(1, -24, 1, -76), UDim2.fromOffset(12, 66))
+	local body = UI.group(root, UDim2.new(1, -28, 1, -80), UDim2.fromOffset(14, 66))
 
 	local function close()
 		root.Visible = false
+		backdrop.Visible = false
 		if openModal == close then
 			openModal = nil
 		end
 	end
-	local x = UI.button(root, UDim2.fromOffset(44, 44), UDim2.new(1, -30, 0, -14), C.red, close)
+	local x = UI.button(root, UDim2.fromOffset(40, 40), UDim2.new(1, -48, 0, 8), C.red, close)
 	x.Text = "✕"
-	x.TextSize = 22
+	x.TextSize = 20
 
 	local function open()
 		if root.Visible then
@@ -676,9 +844,11 @@ function UI.modal(name: string, title: string, width: number, height: number, ac
 		openModal = close
 		local goal = windowScale(width, height)
 		scale.Scale = goal * 0.8
+		backdrop.Visible = true
 		root.Visible = true
 		UI.tween(scale, 0.25, { Scale = goal }, Enum.EasingStyle.Back)
 	end
+	backdrop.Activated:Connect(close)
 
 	return {
 		body = body,
@@ -700,31 +870,33 @@ end
 
 local menu: Frame? = nil
 
+-- Dock do menu: um cartão branco com os botões em coluna única, ícone em cima e legenda
+-- embaixo dentro de cada botão (a legenda não passa da largura do botão). Em tela baixa
+-- (celular deitado) vira 3 colunas, acima do controle de andar.
 local function menuHolder(): Frame
 	if menu then
 		return menu
 	end
 	local gui = UI.screen("Menu", 3)
-	local holder = UI.group(gui, UDim2.fromOffset(150, 230), UDim2.new(0, 12, 0.56, 0))
+	local holder = UI.card(gui, UDim2.fromOffset(80, 440), UDim2.new(0, 12, 0.56, 0))
 	holder.AnchorPoint = Vector2.new(0, 0.5)
+	UI.pad(holder, 8, 8, 8, 8)
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(68, 68)
-	grid.CellPadding = UDim2.fromOffset(10, 12)
+	grid.CellSize = UDim2.fromOffset(64, 64)
+	grid.CellPadding = UDim2.fromOffset(8, 8)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = holder
 	local scale = UI.fit(holder)
-	-- no celular: três colunas e botões grandes o bastante para o dedo, acima do controle de andar
 	local camera = workspace.CurrentCamera
 	if camera then
 		local function arrange()
 			local short = UI.isShort()
-			holder.Size = if short then UDim2.fromOffset(228, 148) else UDim2.fromOffset(150, 230)
-			holder.Position = UDim2.new(0, 12, if short then 0.43 else 0.56, 0)
-			task.defer(function()
-				if UI.isShort() then
-					scale.Scale = 0.68
-				end
-			end)
+			holder.Size = if short then UDim2.fromOffset(224, 152) else UDim2.fromOffset(80, 440)
+			holder.Position = UDim2.new(0, 12, if short then 0.4 else 0.56, 0)
+			if short then
+				-- botões grandes o bastante para o dedo, sem encolher demais
+				scale.Scale = 0.75
+			end
 		end
 		arrange()
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(arrange)
@@ -737,13 +909,15 @@ end
 -- um caractere solto (como "⚙") ainda funciona como glifo, para compatibilidade.
 -- Retorna a função que liga o aviso "!" no canto.
 function UI.menuButton(order: number, icon: string, caption: string, color: Color3, onClick: () -> ()): (boolean) -> ()
-	local b = UI.button(menuHolder(), UDim2.fromOffset(68, 68), UDim2.new(), color, onClick)
+	local b = UI.button(menuHolder(), UDim2.fromOffset(64, 64), UDim2.new(), color, onClick)
 	b.LayoutOrder = order
-	UI.icon(b, icon, 36, C.white, color, UDim2.new(0.5, 0, 0, 6)).AnchorPoint = Vector2.new(0.5, 0)
-	UI.outlined(b, UDim2.new(1, 12, 0, 18), UDim2.new(0, -6, 1, -13), 14).Text = caption
-	local badge = UI.frame(b, UDim2.fromOffset(24, 24), UDim2.new(1, -14, 0, -8), C.red, 12)
+	UI.icon(b, icon, 30, C.white, color, UDim2.new(0.5, 0, 0, 6)).AnchorPoint = Vector2.new(0.5, 0)
+	local captionLabel = UI.outlined(b, UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 1, -18), 12)
+	captionLabel.Text = caption
+	UI.fitText(captionLabel, 9)
+	local badge = UI.frame(b, UDim2.fromOffset(22, 22), UDim2.new(1, -12, 0, -6), C.red, 11)
 	UI.stroke(badge, C.white, 2)
-	UI.outlined(badge, UDim2.fromScale(1, 1), UDim2.new(), 16).Text = "!"
+	UI.outlined(badge, UDim2.fromScale(1, 1), UDim2.new(), 15).Text = "!"
 	badge.Visible = false
 	return function(on: boolean)
 		badge.Visible = on

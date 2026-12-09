@@ -4,6 +4,7 @@
 return table.freeze({
 	ClientToServer = table.freeze({ "RequestState", "BuyUpgrade", "Rebirth", "GoHome", "SkipTutorial", "HatchEgg", "GoUp", "SetSettings",
 		"EquipPet", "EquipBest", "FusePet", "BuyBoost", "UseCosmetic", "ClaimDaily", "ClaimMission",
-		"PlaceStatue", "TakeStatue", "FuseStatue", "GoGarden" }),
-	ServerToClient = table.freeze({ "State", "PoolFull", "PoolDelta", "PoolFlow", "Pools", "Notice", "Event" }),
+		"PlaceStatue", "TakeStatue", "FuseStatue", "GoGarden", "ClaimPlot", "GoPlaza" }),
+	ServerToClient = table.freeze({ "State", "PoolFull", "PoolDelta", "PoolFlow", "Pools", "Notice", "Event",
+		"OpenPlotChoice", "PlotList", "PlotClaimed" }),
 })

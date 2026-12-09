@@ -1,6 +1,8 @@
 --!strict
 -- Faixa de instruções do tutorial e uma seta (feixe) no chão apontando o próximo destino.
 -- A seta para a área de venda continua aparecendo depois do tutorial sempre que a mochila enche.
+--
+-- v0.17.0: o texto do passo quebra em 2 linhas em tela estreita (antes só encolhia).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +31,7 @@ function TutorialController.Start()
 
 	local label = UI.label(banner, UDim2.new(1, -146, 1, -12), UDim2.fromOffset(52, 6), 18, UI.Colors.ink, UI.Title)
 	label.TextScaled = true
+	label.TextWrapped = true -- em tela estreita o passo quebra em 2 linhas em vez de sumir
 	local textLimit = Instance.new("UITextSizeConstraint")
 	textLimit.MaxTextSize = 19
 	textLimit.Parent = label

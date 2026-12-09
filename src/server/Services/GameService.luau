@@ -462,6 +462,39 @@ function GameService.Init()
 		end
 	end)
 
+	-- Escolha de lote (menu da praça): reivindica o lote e manda o jogador para lá.
+	-- O claim é atômico no servidor (ver Plots.claim): se outro jogador pegou o lote
+	-- antes, este recebe "taken" e volta à escolha, sem travar e sem duplicar lote.
+	-- Depois do claim, o lote é gravado na hora para o save já guardar o lote novo.
+	Net.OnServerEvent("ClaimPlot", function(player: Player, rawIndex: any)
+		local state = states[player]
+		local index = Validate.integer(rawIndex, 1, Game.Server.Plots)
+		if not state or not index then
+			return
+		end
+		if PlotService.IndexOf(player) then
+			Net.FireClient("PlotClaimed", player, { ok = false, reason = "owned" })
+			return
+		end
+		if PlotService.TryClaim(player, index) then
+			sendPool(player, state)
+			refresh(player, state)
+			-- require tardio: DataService requer GameService; no topo seria ciclo
+			local DataService = require(script.Parent.DataService)
+			DataService.SaveNow(player)
+			Net.FireClient("PlotClaimed", player, { ok = true, plot = index })
+		else
+			Net.FireClient("PlotClaimed", player, { ok = false, reason = "taken" })
+		end
+	end)
+
+	-- Volta à praça central, sem perder o lote (o nascimento continua sendo o lote).
+	Net.OnServerEvent("GoPlaza", function(player: Player)
+		if states[player] and player.Character then
+			PlotService.TeleportPlaza(player)
+		end
+	end)
+
 	-- sai do fundo do próprio poço para a entrada da piscina
 	Net.OnServerEvent("GoUp", function(player: Player)
 		local index = PlotService.IndexOf(player)

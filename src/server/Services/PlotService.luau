@@ -1,12 +1,17 @@
 --!strict
 -- Monta o mundo por código (chão, piscinas, áreas de venda) e distribui um terreno por jogador.
 -- Nenhuma bolinha é criada aqui: elas são desenhadas no cliente (ver PoolController).
+-- v0.17.0 (ver D-049): ninguém nasce mais com lote. O jogador entra na praça central e
+-- escolhe a piscina no menu (PlotChoiceController); quem tem lote salvo volta direto
+-- para o lote dele. O claim é atômico (ver Logic/Plots.claim) e o lote fica guardado
+-- no save (ver DataService). A troca de lote nunca é permitida (ver D-050).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 local Layout = require(ReplicatedStorage.Shared.Logic.Layout)
+local Net = require(ReplicatedStorage.Shared.Net)
 local PoolShapes = require(ReplicatedStorage.Shared.Logic.PoolShapes)
 local Plots = require(ReplicatedStorage.Shared.Logic.Plots)
 local Scenery = require(script.Parent.Parent.Lib.Scenery)
@@ -15,12 +20,18 @@ local PlotService = {}
 
 local alloc = Plots.new(Game.Server.Plots) -- um terreno por jogador; ver Logic/Plots.luau
 local spawns: { SpawnLocation } = {}
+local plazaSpawns: { SpawnLocation } = {}
 local signs: { TextLabel } = {}
 
 local RIM = 1 -- borda baixa em volta do buraco
 local ENTRANCE = 14
-local GROUND = { x = 350, z = 290 } -- meia largura e meio comprimento do gramado
-local PLAY = { x = 226, z = 148 } -- até onde vai a cerca
+-- Tamanho do gramado e da cerca, derivados dos lotes (ver Logic/Layout.groundHalf):
+-- com o espaçamento 160 e as fileiras a 140, o gramado é 800x640 e a cerca 680x520
+-- (antes 700x580 e 452x296). O mapa cresce sem multiplicar parts: chão e cerca são
+-- as mesmas poucas lajes, só maiores — o custo de FPS do mapa maior é desprezível;
+-- o que pesa continua sendo bolinhas desenhadas e luzes, que não mudaram.
+local GROUND = Layout.groundHalf(Game)
+local PLAY = Layout.playHalf(Game)
 -- o terreno é cortado no tamanho MÁXIMO da grade (fases 7+); piscinas menores ganham um avental
 -- de grama entre a borda atual e o buraco do gramado (ver buildPit)
 local MAX_CELLS = Game.Pool.Cells
@@ -40,11 +51,14 @@ local function part(parent: Instance, name: string, size: Vector3, position: Vec
 	return p
 end
 
-local function label(adornee: BasePart, text: string, offset: number, width: number): TextLabel
+-- `maxDistance` é até onde a placa aparece: a "VENDER" continua visível de longe (300);
+-- a placa da piscina só aparece de perto (90), para o "Piscina livre" do vizinho não
+-- invadir a vista de quem está na própria piscina — os lotes agora ficam a 160 studs.
+local function label(adornee: BasePart, text: string, offset: number, width: number, maxDistance: number?): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(width, width / 4)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offset, 0)
-	gui.MaxDistance = 300
+	gui.MaxDistance = maxDistance or 300
 	gui.Parent = adornee
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
@@ -229,10 +243,13 @@ local function buildPlot(folder: Folder, index: number)
 	Scenery.stall(model, plot.sellX, plot.sellZ, padSize)
 	Scenery.plot(model, index, plot.x, plot.z, plot.front, half)
 
+	-- Não-neutro de propósito: só os nascimentos da praça são neutros. Assim, quem entra
+	-- sem RespawnLocation definido (o personagem pode nascer antes de o servidor atender
+	-- o PlayerAdded) cai na praça, nunca em cima da piscina de outro jogador.
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
-	spawn.Neutral = true
+	spawn.Neutral = false
 	spawn.Duration = 0
 	spawn.Size = Vector3.new(6, 0.4, 6)
 	spawn.Position = Vector3.new(plot.sellX + 12, 0.2, plot.sellZ)
@@ -240,10 +257,14 @@ local function buildPlot(folder: Folder, index: number)
 	spawn.Parent = model
 	spawns[index] = spawn
 
-	local post = part(model, "SignAnchor", Vector3.new(1, 1, 1), Vector3.new(plot.x, 12, plot.z - plot.front * half), wall)
+	-- Placa sobre o CENTRO da própria piscina, baixa (8 studs) e pequena (14 de largura),
+	-- visível só até 90 studs: o vizinho mais próximo está a 160, do outro lado do
+	-- corredor a 280 — a placa "Piscina livre" não invade mais a vista de ninguém.
+	-- Quem está longe vê o estado dos lotes no menu de escolha, não na placa.
+	local post = part(model, "SignAnchor", Vector3.new(1, 1, 1), Vector3.new(plot.x, 8, plot.z), wall)
 	post.Transparency = 1
 	post.CanCollide = false
-	signs[index] = label(post, "Piscina livre", 0, 28)
+	signs[index] = label(post, "Piscina livre", 0, 14, 90)
 end
 
 function PlotService.IndexOf(player: Player): number?
@@ -292,21 +313,81 @@ function PlotService.TeleportHome(player: Player)
 	end
 end
 
-local function assign(player: Player)
-	-- Terreno de quem já saiu do jogo é reaproveitado: a liberação é adiada para o salvamento,
-	-- então sem isso quem saísse e entrasse rápido num servidor cheio seria expulso.
-	local index = Plots.assign(alloc, player, function(owner: Player)
+-- Lotes ocupados no momento, para o menu de escolha: { { index = i, userId = id } }.
+function PlotService.PlotStates(): { { index: number, userId: number } }
+	local out = {}
+	for _, entry in Plots.list(alloc) do
+		local owner = entry.owner :: Player
+		table.insert(out, { index = entry.index, userId = owner.UserId })
+	end
+	return out
+end
+
+-- Avisa todos os clientes que a lista de lotes mudou (um menu aberto atualiza na hora).
+local function broadcastPlots()
+	Net.FireAll("PlotList", PlotService.PlotStates())
+end
+
+-- Reivindica um lote específico para o jogador (escolha no menu ou lote salvo).
+-- Falso se o índice for inválido, se outro jogador já tiver o lote, ou se o jogador
+-- já tiver um lote (a troca nunca é permitida, ver D-050). No sucesso, o nascimento
+-- passa a ser o lote, a placa ganha o nome do dono e o personagem vai para lá.
+function PlotService.TryClaim(player: Player, index: number): boolean
+	if Plots.indexOf(alloc, player) then
+		return false
+	end
+	local claimed = Plots.claim(alloc, player, index, function(owner: Player)
 		return not owner.Parent
 	end)
-	if not index then
-		player:Kick("Servidor cheio. Entre novamente para achar outro.")
-		return
+	if not claimed then
+		return false
 	end
-	player.RespawnLocation = spawns[index]
-	signs[index].Text = player.DisplayName
+	player.RespawnLocation = spawns[claimed]
+	signs[claimed].Text = player.DisplayName
+	local character = player.Character
+	if character then
+		character:PivotTo(spawns[claimed].CFrame + Vector3.new(0, 4, 0))
+	end
+	broadcastPlots()
+	return true
+end
+
+-- Leva o personagem para a praça central, sem perder o lote (o nascimento continua
+-- sendo o lote; a praça é só uma visita). O ponto é sorteado entre os 4 da praça.
+function PlotService.TeleportPlaza(player: Player)
+	local character = player.Character
+	if character and #plazaSpawns > 0 then
+		local pad = plazaSpawns[math.random(1, #plazaSpawns)]
+		character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
+	end
+end
+
+-- Praça central: o piso de pedra com o chafariz (ver Scenery.plaza) e 4 pontos de
+-- nascimento em volta dele. São os únicos SpawnLocations neutros do mapa.
+local function buildPlaza(folder: Folder)
+	Scenery.plaza(folder, Layout.plaza(Game).radius)
+	for i = 1, Layout.PLAZA_SPAWNS do
+		local spot = Layout.plazaSpawn(Game, i)
+		local spawn = Instance.new("SpawnLocation")
+		spawn.Name = "PlazaSpawn" .. i
+		spawn.Anchored = true
+		spawn.Neutral = true
+		spawn.Duration = 0
+		spawn.Size = Vector3.new(6, 0.4, 6)
+		spawn.Position = Vector3.new(spot.x, 0.2, spot.z)
+		spawn.Color = Color3.fromRGB(255, 255, 255)
+		spawn.Parent = folder
+		plazaSpawns[i] = spawn
+	end
+end
+
+-- Entrada sem lote: o jogador nasce na praça e escolhe a piscina no menu. O
+-- RespawnLocation é a praça até ele reivindicar um lote (ou voltar com o lote salvo).
+local function spawnAtPlaza(player: Player)
+	player.RespawnLocation = plazaSpawns[math.random(1, #plazaSpawns)]
 	-- o personagem pode ter nascido antes de definirmos o RespawnLocation
 	if player.Character then
-		player.Character:PivotTo(spawns[index].CFrame + Vector3.new(0, 4, 0))
+		PlotService.TeleportPlaza(player)
 	end
 end
 
@@ -316,6 +397,7 @@ local function release(player: Player)
 	-- se o terreno já foi reaproveitado por outro jogador, a placa fica com o nome dele
 	if index and alloc.owners[index] == nil then
 		signs[index].Text = "Piscina livre"
+		broadcastPlots()
 	end
 end
 
@@ -326,18 +408,30 @@ function PlotService.Init()
 
 	Scenery.lighting()
 	buildGround(folder)
-	Scenery.park(folder, PLAY.x, PLAY.z, Game.World.Slide, Game.World.HallX)
+	local plots = {}
+	for index = 1, Game.Server.Plots do
+		local p = Layout.plot(Game, index)
+		-- rx/rz: retângulo reservado do lote (piscina + deck + jardim + folga), para o
+		-- cenário não plantar árvore em cima dele (ver Scenery.park)
+		plots[index] = {
+			x = p.x, z = p.z, front = p.front, sellX = p.sellX, sellZ = p.sellZ,
+			rx = MAX_HALF + 40,
+			rz = MAX_HALF + Game.Statues.Gap + Game.Statues.Depth + 8,
+		}
+	end
+	Scenery.park(folder, PLAY.x, PLAY.z, Game.World.Slide, Game.World.HallX, plots)
+	buildPlaza(folder)
 	for index = 1, Game.Server.Plots do
 		buildPlot(folder, index)
 	end
 
-	Players.PlayerAdded:Connect(assign)
+	Players.PlayerAdded:Connect(spawnAtPlaza)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		-- adiado: os outros serviços ainda consultam o terreno ao salvar
 		task.defer(release, player)
 	end)
 	for _, player in Players:GetPlayers() do
-		assign(player)
+		spawnAtPlaza(player)
 	end
 end
 

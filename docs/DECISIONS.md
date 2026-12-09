@@ -98,3 +98,39 @@
   pets), progresso honesto (barra vai a 85% no tempo mínimo e rasteja até 92% esperando o perfil,
   nunca finge 100%) e status por etapa ("Carregando o jogo..." / "Carregando seu progresso..."),
   com aviso de conexão lenta e dica de reentrar se passar dos 25 s de timeout.
+
+- **D-049** (v0.17.0, pedido do dono) Mapa bem maior, lotes dispersos e escolha de piscina.
+  Espaçamento entre lotes 80 -> 160 (2x) e distância à fileira 56 -> 140 (2,5x): a folga de
+  deck a deck entre vizinhos vai de 10,4 para 90,4 studs e o vão entre as bordas das piscinas
+  no corredor, de 54,4 para 222,4 studs. A área cercada cresce de 452x296 para 680x520 studs
+  (2,6x) e o gramado, de 700x580 para 800x640 (os tamanhos agora são derivados dos lotes em
+  `Layout.groundHalf`/`playHalf`, não fixos). No meio do corredor fica a praça central (piso
+  de pedra de raio 48 ao redor do chafariz, postes e bancos) com 4 pontos de nascimento em
+  volta do chafariz, e um caminho de pedra liga a rua à área de venda de cada lote. A rua
+  central vai de cerca a cerca e os portões foram para as pontas; bancos e vasos saíram de
+  cima dos caminhos dos lotes; nenhuma árvore nasce dentro do retângulo de um lote. A placa
+  de cada piscina foi para o centro da própria piscina, menor (14 studs, era 28) e visível
+  só até 90 studs (era 300) — o "Piscina livre" do vizinho não invade mais a vista de
+  ninguém; quem está longe vê o estado dos lotes no menu, não na placa.
+  Fluxo novo: ninguém nasce mais com lote. O jogador entra na praça (os nascimentos dos
+  lotes deixaram de ser neutros, então ninguém cai na piscina de outro) e o menu de escolha
+  abre com os 8 lotes (livre/ocupado, dono, fase e % limpa). O claim é atômico no servidor
+  (`Plots.claim`: teste e atribuição na mesma chamada) — o primeiro fica, o segundo recebe
+  "taken", volta à escolha e escolhe outro, sem travar e sem duplicar lote. Depois do claim
+  o servidor teleporta o jogador ao lote, envia a piscina da fase dele e grava o lote no
+  save na hora. Quem tem lote salvo (campo novo `plot` no save v2) volta direto para o
+  lote dele, se ainda estiver livre neste servidor; se estiver ocupado, escolhe outro no
+  menu. Saves antigos sem o campo abrem o menu normalmente. Com os 8 lotes ocupados, quem
+  entra espera na praça e o menu atualiza ao vivo quando um lote libera (não há mais o
+  kick de "Servidor cheio" — o limite de 8 jogadores continua sendo o do Studio). Custo de
+  FPS do mapa maior é desprezível: chão e cerca são as mesmas poucas lajes, só maiores; a
+  praça soma ~90 parts fixas e os caminhos 8; sem luzes, partículas ou scripts novos.
+
+- **D-050** (v0.17.0) Troca de lote: nunca. Nem com a piscina intacta, nem sem progresso.
+  A piscina (contagens, fase), o jardim de estátuas e o progresso são todos endereçados
+  pelo índice do lote, e o lote fica guardado no save; trocar exigiria migrar poço e jardim
+  no meio da sessão e reescrever o save, com risco de duplicar ou perder a piscina de
+  alguém numa corrida de claim. O menu de escolha continua reabrível (botão "Piscinas"), mas
+  para quem já tem lote ele só mostra os lotes e os teleportes ("Voltar ao centro" /
+  "Voltar à minha piscina"). Se um dia houver troca, ela precisa de migração de poço e
+  jardim e de uma decisão nova — não é só liberar o botão.

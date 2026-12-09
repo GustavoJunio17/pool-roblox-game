@@ -1,6 +1,10 @@
 --!strict
 -- Painel de competição: cronômetro da piscina (com a medalha ainda possível), evento em andamento ou
 -- próximo, placar da corrida e os anúncios de medalhas.
+--
+-- v0.17.0: painel mais largo (240px) com todas as linhas em fitText e o detalhe do evento em
+-- 2 linhas; o anúncio saiu do topo (onde batia no toast) para o centro de baixo, acima dos
+-- botões Subir/Voltar, e some em telas baixas como o painel.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -24,13 +28,23 @@ function CompetitionController.Start()
 	local C = UI.Colors
 	local gui = UI.screen("Competition")
 
-	local panel = UI.card(gui, UDim2.fromOffset(220, 0), UDim2.new(1, -12, 0.55, 0))
+	-- anúncio no centro de baixo, acima dos botões Subir/Voltar (antes ficava no topo,
+	-- onde batia no toast do HUD); o showIfFits do painel também o esconde em tela baixa
+	local news = UI.label(gui, UDim2.new(0.8, 0, 0, 26), UDim2.new(0.5, 0, 1, -216), 18, C.white, UI.Title)
+	news.AnchorPoint = Vector2.new(0.5, 1)
+	news.TextStrokeColor3 = C.ink
+	news.TextStrokeTransparency = 0
+	UI.fitText(news, 12)
+
+	local panel = UI.card(gui, UDim2.fromOffset(240, 0), UDim2.new(1, -12, 0.55, 0))
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	-- em telas muito baixas (celular deitado) o cartão atrapalharia o botão de pular
 	local camera = workspace.CurrentCamera
 	if camera then
 		local function showIfFits()
-			panel.Visible = camera.ViewportSize.Y >= 500
+			local fits = camera.ViewportSize.Y >= 500
+			panel.Visible = fits
+			news.Visible = fits
 		end
 		showIfFits()
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(showIfFits)
@@ -50,16 +64,19 @@ function CompetitionController.Start()
 
 	local title = line(panel, 1, 22, 15, C.ink, UI.Title)
 	title.Text = "★ Competição"
+	UI.fitText(title, 11)
 	local timer = line(panel, 2, 20, 13, C.ink, UI.Title)
+	UI.fitText(timer, 10)
 	local event = line(panel, 3, 20, 14, C.orange, UI.Title)
-	local detail = line(panel, 4, 16, 11, C.muted)
+	UI.fitText(event, 11)
+	local detail = line(panel, 4, 30, 11, C.muted)
+	detail.TextWrapped = true
 	local places = { line(panel, 5, 18, 12, C.ink), line(panel, 6, 18, 12, C.ink), line(panel, 7, 18, 12, C.ink) }
+	for _, place in places do
+		UI.fitText(place, 10)
+	end
 	local PLACE_COLORS = { C.gold, Color3.fromRGB(140, 155, 190), C.orange }
 
-	local news = UI.label(gui, UDim2.new(0.7, 0, 0, 26), UDim2.new(0.5, 0, 0, 198), 18, C.white, UI.Title)
-	news.AnchorPoint = Vector2.new(0.5, 0)
-	news.TextStrokeColor3 = C.ink
-	news.TextStrokeTransparency = 0
 	local newsId = 0
 	local function announce(message: string)
 		newsId += 1
@@ -84,7 +101,7 @@ function CompetitionController.Start()
 				local medal = Rules.medal(elapsed)
 				timer.Text = if medal
 					then string.format("Tempo %s · %s até %s", CompetitionRules.clock(elapsed), medal.Name, CompetitionRules.clock(medal.Seconds))
-					else "Tempo — sem medalha nesta piscina"
+					else "Tempo — sem medalha aqui"
 			end
 			task.wait(0.5)
 		end

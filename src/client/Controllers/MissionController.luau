@@ -1,5 +1,8 @@
 --!strict
 -- Prêmio diário e missões. Quem já passou do tutorial vê a janela ao entrar, se houver prêmio.
+--
+-- v0.17.0: título do diário e nomes de missão com fitText; botão de resgate com preço
+-- que encolhe; caixas do diário com contorno mais forte no dia atual.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,13 +21,15 @@ type Row = { name: TextLabel, bar: (number, string) -> (), claim: TextButton }
 
 function MissionController.Start()
 	local count = Game.Missions.Active
-	local window = UI.modal("Missions", "Missões", 500, 76 + 178 + count * 80, C.pink, "gift")
+	local window = UI.modal("Missions", "Missões", 500, 76 + 178 + count * 82, C.pink, "gift")
 	local notify = UI.menuButton(5, "gift", "Missões", C.pink, window.toggle)
 	local body = window.body
 
 	local daily = UI.frame(body, UDim2.new(1, 0, 0, 164), UDim2.new(), C.card, 16)
-	UI.label(daily, UDim2.new(1, -16, 0, 24), UDim2.fromOffset(8, 6), 17, C.ink, UI.Title).Text =
-		"Prêmio diário — volte todo dia para ganhar mais"
+	UI.stroke(daily, C.line, 1.5)
+	local dailyTitle = UI.label(daily, UDim2.new(1, -16, 0, 24), UDim2.fromOffset(8, 6), 17, C.ink, UI.Title)
+	dailyTitle.Text = "Prêmio diário — volte todo dia para ganhar mais"
+	UI.fitText(dailyTitle, 13)
 	local days: { { frame: Frame, stroke: UIStroke } } = {}
 	local total = #Game.Daily
 	for i, gems in Game.Daily do
@@ -39,19 +44,25 @@ function MissionController.Start()
 		UI.flash(claimDaily)
 		Net.FireServer("ClaimDaily")
 	end)
+	claimDaily.TextSize = 18
+	UI.fitText(claimDaily, 13)
 	UI.attachIcon(claimDaily, "gem", 22, C.white, C.green)
 
 	local rows: { Row } = {}
 	for i = 1, count do
-		local row = UI.frame(body, UDim2.new(1, 0, 0, 72), UDim2.fromOffset(0, 178 + (i - 1) * 80), C.card, 14)
-		local name = UI.label(row, UDim2.new(1, -150, 0, 24), UDim2.fromOffset(12, 10), 17, C.ink, UI.Title)
+		local row = UI.frame(body, UDim2.new(1, 0, 0, 74), UDim2.fromOffset(0, 178 + (i - 1) * 82), C.card, 14)
+		UI.stroke(row, C.line, 1.5)
+		local name = UI.label(row, UDim2.new(1, -162, 0, 24), UDim2.fromOffset(12, 10), 17, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local bar = UI.bar(row, UDim2.new(1, -156, 0, 22), UDim2.fromOffset(12, 40), C.pink, "check")
-		local claim = UI.button(row, UDim2.fromOffset(118, 46), UDim2.new(1, -128, 0, 13), C.gray, function()
+		UI.fitText(name, 13)
+		local bar = UI.bar(row, UDim2.new(1, -168, 0, 22), UDim2.fromOffset(12, 42), C.pink, "check")
+		local claim = UI.button(row, UDim2.fromOffset(132, 48), UDim2.new(1, -142, 0, 13), C.gray, function()
 			UI.pulse(row)
 			UI.flash(claim)
 			Net.FireServer("ClaimMission", i)
 		end)
+		claim.TextSize = 17
+		UI.fitText(claim, 12)
 		UI.attachIcon(claim, "gem", 20, C.white, C.green)
 		rows[i] = { name = name, bar = bar, claim = claim }
 	end

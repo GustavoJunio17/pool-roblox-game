@@ -104,7 +104,7 @@ local cosmetics: { Cosmetic } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.16.1" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.17.0" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
@@ -330,8 +330,15 @@ return {
 	},
 
 	World = {
-		PlotSpacingX = 80, -- terreno maior: com 72 o deck vizinho ficava a 2,4 studs; com 80 fica 10,4
-		RowDistance = 56, -- distância do centro de cada piscina ao corredor central
+		-- v0.17.0: mapa bem maior e lotes dispersos (ver D-049). Espaçamento 160 (era 80):
+		-- a folga de deck a deck entre vizinhos vai de 10,4 para 90,4 studs. Distância à
+		-- fileira 140 (era 56): o vão entre as bordas das piscinas no corredor vai de 54,4
+		-- para 222,4 studs, e no meio dele fica a praça central (raio 48, ver Layout).
+		-- A área cercada cresce de 452x296 para 680x520 studs (2,6x); o gramado, de
+		-- 700x580 para 800x640. Caminhar da praça ao lote leva ~8 s (Velocidade 18);
+		-- quem já tem lote volta a ele com "Voltar à minha piscina".
+		PlotSpacingX = 160, -- terreno maior: com 72 o deck vizinho ficava a 2,4 studs; com 80 fica 10,4
+		RowDistance = 140, -- distância do centro de cada piscina ao corredor central
 		SellPadSize = 10,
 		SellPadGap = 8, -- da borda da piscina ao centro da área de venda
 		-- toboágua: centro da torre, raio da espiral, altura de saída e de chegada, giro total (radianos)

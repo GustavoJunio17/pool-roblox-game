@@ -38,6 +38,48 @@ function Plots.assign(a: Allocator, owner: any, gone: ((any) -> boolean)?): numb
 	return nil
 end
 
+-- Reivindica UM lote específico (escolha do jogador ou lote salvo). Atômico: o teste
+-- e a atribuição acontecem na mesma chamada, sem yield no meio, então dois pedidos
+-- no mesmo tick não pegam o mesmo lote — o primeiro fica, o segundo recebe nil.
+-- Idempotente: quem já tem o lote recebe o mesmo índice de volta. Lote de quem já
+-- saiu (`gone`) é reaproveitado como no `assign`. Fora do alcance (1..count) é nil.
+function Plots.claim(a: Allocator, owner: any, index: number, gone: ((any) -> boolean)?): number?
+	if type(index) ~= "number" or index ~= math.floor(index) or index < 1 or index > a.count then
+		return nil
+	end
+	local existing = a.plotOf[owner]
+	if existing then
+		return existing
+	end
+	local current = a.owners[index]
+	if current ~= nil then
+		if not gone or not gone(current) then
+			return nil
+		end
+		a.plotOf[current] = nil
+	end
+	a.owners[index] = owner
+	a.plotOf[owner] = index
+	return index
+end
+
+-- Dono atual de um lote (nil se livre). Para o menu de escolha.
+function Plots.ownerOf(a: Allocator, index: number): any
+	return a.owners[index]
+end
+
+-- Lotes ocupados no momento: lista de { index, owner }.
+function Plots.list(a: Allocator): { { index: number, owner: any } }
+	local out = {}
+	for index = 1, a.count do
+		local owner = a.owners[index]
+		if owner ~= nil then
+			table.insert(out, { index = index, owner = owner })
+		end
+	end
+	return out
+end
+
 function Plots.release(a: Allocator, owner: any)
 	local index = a.plotOf[owner]
 	if index and a.owners[index] == owner then

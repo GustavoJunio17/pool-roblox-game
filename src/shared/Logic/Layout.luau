@@ -4,7 +4,56 @@
 
 local Layout = {}
 
+-- Praça central (v0.17.0): o jogador nasce aqui, sem lote, e escolhe a piscina no menu.
+-- Raio do piso de pedra; o chafariz fica no meio e os pontos de nascimento em volta dele.
+Layout.PLAZA_RADIUS = 48
+Layout.PLAZA_SPAWN_RADIUS = 24
+Layout.PLAZA_SPAWNS = 4
+
 export type Plot = { x: number, z: number, front: number, sellX: number, sellZ: number }
+
+-- Centro da praça (sempre a origem) e o raio do piso.
+function Layout.plaza(_config: any): { x: number, z: number, radius: number }
+	return { x = 0, z = 0, radius = Layout.PLAZA_RADIUS }
+end
+
+-- Pontos de nascimento na praça: em círculo ao redor do chafariz, um por quadrante,
+-- para os jogadores não nascerem empilhados no mesmo lugar.
+function Layout.plazaSpawn(_config: any, index: number): { x: number, z: number }
+	local angle = (index - 1) * (math.pi * 2 / Layout.PLAZA_SPAWNS) + math.pi / 4
+	return {
+		x = math.cos(angle) * Layout.PLAZA_SPAWN_RADIUS,
+		z = math.sin(angle) * Layout.PLAZA_SPAWN_RADIUS,
+	}
+end
+
+-- Caminho da rua (z = ±12, a beira da rua central) até a área de venda de um lote:
+-- uma faixa reta na mesma coluna x do lote. O deck do lote já liga a venda à piscina.
+function Layout.pathToPlot(config: any, index: number): { x: number, z1: number, z2: number }
+	local p = Layout.plot(config, index)
+	local streetEdge = 12
+	return { x = p.x, z1 = p.front * streetEdge, z2 = p.sellZ }
+end
+
+-- Meia largura e meio comprimento do gramado, derivados dos lotes: cabem as piscinas,
+-- os decks, os jardins atrás delas e uma margem de grama até a cerca. Antes era fixo
+-- (350 x 290) e já sobrava vazio; agora acompanha o espaçamento.
+function Layout.groundHalf(config: any): { x: number, z: number }
+	local half = config.Pool.Cells * config.Pool.CellSize / 2
+	local perRow = math.ceil(config.Server.Plots / 2)
+	local maxPlotX = ((perRow - 1) / 2) * config.World.PlotSpacingX
+	return {
+		x = math.ceil(maxPlotX + half + 130),
+		z = math.ceil(config.World.RowDistance + half + config.Statues.Gap + config.Statues.Depth + 95),
+	}
+end
+
+-- Meia largura e meio comprimento da cerca (o que dá para andar): o gramado vai 60
+-- studs além da cerca de cada lado, com os morros logo depois.
+function Layout.playHalf(config: any): { x: number, z: number }
+	local g = Layout.groundHalf(config)
+	return { x = g.x - 60, z = g.z - 60 }
+end
 
 function Layout.plot(config: any, index: number): Plot
 	local perRow = math.ceil(config.Server.Plots / 2)
