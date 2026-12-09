@@ -31,6 +31,10 @@ local suites: { (test: (string, () -> ()) -> ()) -> () } = {
 	require("./suites/Mutations"),
 	require("./suites/Social"),
 	require("./suites/Rebirth"),
+	require("./suites/Trade"),
+	require("./suites/Index"),
+	require("./suites/SeasonPass"),
+	require("./suites/Pacing"),
 }
 
 for _, suite in suites do
