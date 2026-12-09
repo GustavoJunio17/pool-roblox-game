@@ -441,6 +441,10 @@
   da própria piscina. Sem isso os formatos orgânicos seriam piores que o L — a
   Serpentina tem ~70% de células inativas. Geometria idêntica, só cor e material.
 
+  (Substituída pela D-067 na v0.21.2: o Hugo testou e disse que só trocar a cor
+  não bastava — o contorno da piscina tem que ser o formato. A coluna de azulejo
+  ganhou uma tampa de grama de 1 stud no topo; ver D-067.)
+
   (Renumerada de D-063 para D-064 no rebase sobre a v0.19.3, que já usava D-063
   para a configuração de tipos.)
 
@@ -518,3 +522,32 @@
   e que as listas não têm nome sem uso. O teste falha no código da v0.21.0
   (falta o `BuyDecoration`) e passa com o fix. Testes: 239 puros, 0 falhas
   (3 novos).
+
+- **D-067** (v0.21.2) O contorno da piscina é o formato: células inativas com
+  tampa de grama. Substitui a D-064 (PitCover azul).
+
+  O Hugo testou a v0.21.1 no Studio (Fase 3, Pino) e disse que o PitCover azul
+  só tinha trocado a cor dos blocos: "quero que o formato seja o contorno". A
+  D-064 resolveu os cubos verdes virando as células inativas em azulejo até o
+  topo, mas visto de cima a piscina continuava um retângulo azul — o formato só
+  aparecia no desenho das bolinhas, não no contorno do poço.
+
+  Fix no `buildPit` (PlotService): cada trecho (run) de células inativas por
+  linha continua fundido num só volume, mas em duas partes — (a) a coluna de
+  azulejo (70/170/225, Marble) do fundo do poço até y=-1 (altura depth-1) e
+  (b) uma tampa de grama de 1 stud no topo, y em [-1, 0], cor (100,180,75) e
+  `Enum.Material.Grass`, a mesma grama do gramado e do PitApron. As duas usam
+  o helper `part()` (Anchored, sólidas), mesmo footprint do run. Profundidades
+  são 30/55/80 por fase, então depth-1 nunca degenera.
+
+  Efeito: visto de cima, as células inativas leem como gramado e a área azul
+  da piscina é exatamente a máscara do formato; visto de dentro do poço, a
+  parede do contorno continua azulejo com uma borda de grama no topo, como a
+  borda de um gramado. A borda de mármore (Rim) e o deck continuam retangulares,
+  como decidido na v0.20.0 — o formato aparece no contorno do poço/bolinhas,
+  não no deck.
+
+  Verificação: a construção usa `Instance.new` e nenhum teste puro toca no
+  PitCover, então não há teste novo — a confirmação é visual no Studio (o Hugo
+  confirma com print: área azul igual ao formato, inativas como gramado).
+  Testes: 239 puros, 0 falhas.
