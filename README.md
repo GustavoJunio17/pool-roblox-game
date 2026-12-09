@@ -3,9 +3,12 @@
 Tycoon competitivo para Roblox: cada jogador tem um poço que começa com 8.000 bolinhas e cresce a cada fase (20 mil, 30 mil, 50 mil, 120 mil... 2 milhões). Colete, encha a
 mochila, venda, melhore, limpe a piscina para passar de fase e faça rebirth. Até 8 piscinas por servidor.
 
-**Status**: v0.17.1 (ainda não publicada; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). Balanceamento corrigido: fases a partir da 10 seguem o ciclo 1-2-5 do texto (5M, 10M, 20M, 50M...) e a medalha de Ouro (3 min) agora é alcançável na primeira corrida da fase 1, mas apertada. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 115 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
+**Status**: v0.17.2 (ainda não publicada; passes e produtos com Robux ainda sem ID — criar no Dashboard e colar os IDs, veja `docs/PUBLICAR.md`). Balanceamento corrigido: fases a partir da 10 seguem o ciclo 1-2-5 do texto (5M, 10M, 20M, 50M...) e a medalha de Ouro (3 min) agora é alcançável na primeira corrida da fase 1, mas apertada. Pets com animações específicas por espécie. Testado no Roblox Studio com 1 jogador (2026-12-06) e com 117 testes puros de lógica (0 falhas). Ainda sem teste com 2+ jogadores, no celular, com salvamento real ou com compra real.
 
 > O nome público da experiência na loja do Roblox só muda no Creator Dashboard (Basic Info > Name) — renomear o código não muda o nome da loja. Depois de publicar a v0.16.0, troque o nome lá para **Pool Cleaning Tycoon** (detalhes em `docs/PUBLICAR.md`).
+
+## Novidades na v0.17.2
+- **Animações dos pets por espécie** — cada um dos 9 pets anima o modelo inteiro do seu jeito: o patinho balança, o peixinho nada em S, o caranguejo anda de lado, o dragão voa alto e faz looping, a foca dá cambalhota. Truque a cada 6–12 s e mergulho próprio de cada espécie ao coletar. No celular a amplitude cai para 60%.
 
 ## Novidades na v0.17.1
 - **Fases a partir da 10 no ciclo 1-2-5** — o texto prometia 1-2-5 (fase 10 com 5M, 13 com 50M), mas o código calculava 2-5-10 (4M e 40M). Alinhado ao texto: 5M, 10M, 20M, 50M, 100M, 200M... As fases 1-9 não mudam, então o ritmo não muda. Ver D-051 em `docs/DECISIONS.md`.
