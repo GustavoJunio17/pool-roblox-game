@@ -1,6 +1,13 @@
 --!strict
 -- Regras dos pets. Puro. O inventário é agrupado por variante: chave "Id:grau" (0 normal, 1 dourado,
 -- 2 arco-íris), com quantidade e experiência. `equipped` é a lista de chaves em uso.
+--
+-- Brilhante (v0.19.0): variante ORTOGONAL ao grau — um pet Brilhante é "Id:grau*" (um "*" no
+-- fim da chave). O grau de fusão não muda: Dourado e Arco-íris continuam sendo os graus 1 e 2,
+-- e as chaves antigas ("Id:grau", sem "*") continuam válidas e carregam como não Brilhante.
+-- O Brilhante só nasce no ovo (chance em Pets.ShinyChance, ~1%; nunca à venda) e multiplica
+-- a força por Pets.ShinyPower (x1,5), junto com o grau. Fundir 3 Brilhantes dá um Brilhante
+-- do grau acima; fundir sem Brilhante nunca cria Brilhante.
 
 local PetRules = {}
 
@@ -20,18 +27,44 @@ function PetRules.new(config: any)
 		return definitions[id]
 	end
 
-	function P.key(id: string, tier: number): string
-		return id .. ":" .. tier
+	-- Chave do inventário: "Id:grau" ou "Id:grau*" quando Brilhante.
+	function P.key(id: string, tier: number, shiny: boolean?): string
+		return id .. ":" .. tier .. (if shiny then "*" else "")
 	end
 
-	function P.parse(key: string): (string, number)
-		local id, tier = string.match(key, "^(.-):(%d)$")
-		return id or key, tonumber(tier) or 0
+	-- "Dragão:1*" -> ("Dragão", 1, true); "Peixinho:0" -> ("Peixinho", 0, false).
+	function P.parse(key: string): (string, number, boolean)
+		local id, tier, star = string.match(key, "^(.-):(%d)(%*?)$")
+		return id or key, tonumber(tier) or 0, star == "*"
+	end
+
+	-- Brilhante?
+	function P.isShiny(key: string): boolean
+		local _, _, shiny = P.parse(key)
+		return shiny
+	end
+
+	-- A chave sem o "*": "Polvo:1*" -> "Polvo:1".
+	function P.baseKey(key: string): string
+		local id, tier = P.parse(key)
+		return P.key(id, tier)
+	end
+
+	-- A versão Brilhante da chave: "Polvo:1" -> "Polvo:1*".
+	function P.shinyKey(key: string): string
+		local id, tier = P.parse(key)
+		return P.key(id, tier, true)
 	end
 
 	function P.valid(key: string): boolean
-		local id, tier = P.parse(key)
-		return definitions[id] ~= nil and pets.Tiers[tier + 1] ~= nil and key == P.key(id, tier)
+		local id, tier, shiny = P.parse(key)
+		return definitions[id] ~= nil and pets.Tiers[tier + 1] ~= nil and key == P.key(id, tier, shiny)
+	end
+
+	-- Sorteia se o ovo choca Brilhante; `roll` em [0, 1). Chance em
+	-- Pets.ShinyChance (~1%); sem ela na config, 1%.
+	function P.rollShiny(roll: number): boolean
+		return roll < (pets.ShinyChance or 0.01)
 	end
 
 	-- Nível e quanto falta: (nível, xp dentro do nível, xp para o próximo).
@@ -46,11 +79,15 @@ function PetRules.new(config: any)
 		return level, xp, need
 	end
 
-	-- Multiplicador do pet: grau (fusão) vezes nível.
+	-- Multiplicador do pet: grau (fusão) vezes nível vezes Brilhante (x1,5).
 	function P.power(key: string, xp: number): number
-		local _, tier = P.parse(key)
+		local _, tier, shiny = P.parse(key)
 		local level = P.level(xp)
-		return pets.Tiers[tier + 1].Power * (1 + pets.LevelBonus * (level - 1))
+		local power = pets.Tiers[tier + 1].Power * (1 + pets.LevelBonus * (level - 1))
+		if shiny then
+			power *= pets.ShinyMult or 1.5
+		end
+		return power
 	end
 
 	local function score(key: string, xp: number): number
@@ -135,9 +172,11 @@ function PetRules.new(config: any)
 	end
 
 	-- Junta `FuseCount` iguais num de grau acima. Retorna a chave nova, ou nil.
+	-- O Brilhante passa junto: 3 Brilhantes viram 1 Brilhante do grau acima, e
+	-- 3 sem Brilhante nunca viram Brilhante.
 	function P.fuse(inventory: Inventory, equipped: { string }, key: string, slots: number): string?
 		local entry = inventory[key]
-		local id, tier = P.parse(key)
+		local id, tier, shiny = P.parse(key)
 		if not entry or entry.n < pets.FuseCount or not pets.Tiers[tier + 2] then
 			return nil
 		end
@@ -146,7 +185,7 @@ function PetRules.new(config: any)
 		if entry.n <= 0 then
 			inventory[key] = nil
 		end
-		local result = P.key(id, tier + 1)
+		local result = P.key(id, tier + 1, shiny)
 		P.add(inventory, result, xp)
 		P.sanitize(inventory, equipped, slots)
 		P.equip(inventory, equipped, result, slots)
@@ -202,7 +241,9 @@ function PetRules.new(config: any)
 		end
 	end
 
-	-- Lê o que foi salvo. Aceita o formato antigo ({ Id = quantidade }).
+	-- Lê o que foi salvo. Aceita o formato antigo ({ Id = quantidade }) e as
+	-- chaves "Id:grau" — que voltam como não Brilhante — e as novas "Id:grau*",
+	-- que voltam Brilhante.
 	function P.restore(saved: any): Inventory
 		local inventory: Inventory = {}
 		if type(saved) ~= "table" then

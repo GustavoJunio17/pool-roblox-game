@@ -44,6 +44,9 @@ export type State = {
 	starterClaimed: boolean, -- ovo grátis da primeira venda já foi dado (v0.18.0)
 	friends: number, -- amigos no servidor agora (só da sessão; não é salvo)
 	visiting: number?, -- lote que está visitando, ou nil (só da sessão; não é salvo)
+	touch: boolean, -- aparelho de toque (só da sessão; não é salvo; ver ZoneMechanics)
+	samples: { [string]: number }, -- amostras de bolinha mutada (só para troca; v0.19.0)
+	index: any?, -- progresso do índice de coleção (v0.19.0); nil sem o módulo ligado
 	passes: { [string]: boolean }, -- vem do Roblox a cada entrada; não é salvo
 	paid: boolean, -- já comprou produto com Robux (não concorre no ranking de tempo)
 	receipts: { string }, -- compras já entregues, para nunca entregar duas vezes
@@ -59,18 +62,24 @@ export type Clear = { bonus: number, phase: number, time: number, medal: string?
 -- tempo de quem já tinha a piscina pela metade antes das medalhas: não concorre
 local UNTIMED = 1e6
 
-function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: any, statueRules: any?, mutationsRules: any?, socialRules: any?)
+function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: any, statueRules: any?, mutationsRules: any?, socialRules: any?, zoneRules: any?, tradeRules: any?, indexRules: any?)
 	local R = {}
 	local Pets = petRules.new(config)
 	local Meta = metaRules.new(config)
 	local Statues = if statueRules then statueRules.new(config) else nil
 	local Mutations = if mutationsRules then mutationsRules.new(config) else nil
 	local Social = if socialRules then socialRules.new(config) else nil
+	local Zone = if zoneRules then zoneRules.new(config) else nil
+	local Trade = if tradeRules then tradeRules.new(config) else nil
+	local Index = if indexRules then indexRules.new(config, PoolShapes) else nil
 	R.Pets = Pets
 	R.Meta = Meta
 	R.Statues = Statues
 	R.Mutations = Mutations
 	R.Social = Social
+	R.Zone = Zone
+	R.Trade = Trade
+	R.Index = Index
 
 	function R.phaseItems(phase: number): number
 		local sizes = config.Pool.Sizes
@@ -247,6 +256,11 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			value += R.petBonus(state).range + R.statueBuffs(state).Range
 		elseif id == "Speed" then
 			value *= 1 + R.statueBuffs(state).Speed
+			-- v0.19.0 (pacing): Gelo escorrega — +15% de velocidade quando o tema
+			-- está desbloqueado. Sem o ZoneMechanics injetado, não muda nada.
+			if Zone then
+				value *= Zone.speedMult(R.theme(state.phase), state.rebirths, Zone.missionsDone(state), state.phase, state.touch)
+			end
 		end
 		return value
 	end
@@ -351,6 +365,9 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			starterClaimed = false,
 			friends = 0,
 			visiting = nil,
+			touch = false,
+			samples = {},
+			index = if Index then Index.newState() else nil,
 			passes = {},
 			paid = false,
 			receipts = {},
@@ -377,14 +394,16 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return list[#list]
 	end
 
-	-- Abre um ovo. `roll` em [0, 1) vem do servidor. Retorna a chave do pet, ou nil sem gemas.
-	function R.hatch(state: State, eggId: string, roll: number): string?
+	-- Abre um ovo. `roll` em [0, 1) vem do servidor. `shinyRoll` é um segundo
+	-- sorteio independente (v0.19.0): sem ele, nunca nasce Brilhante. Retorna a
+	-- chave do pet, ou nil sem gemas.
+	function R.hatch(state: State, eggId: string, roll: number, shinyRoll: number?): string?
 		local egg = Pets.egg(eggId)
 		if not egg or state.gems < egg.Gems then
 			return nil
 		end
 		state.gems -= egg.Gems
-		local key = Pets.key(Pets.roll(egg, roll), 0)
+		local key = Pets.key(Pets.roll(egg, roll), 0, if shinyRoll ~= nil then Pets.rollShiny(shinyRoll) else false)
 		Pets.add(state.pets, key)
 		Pets.equip(state.pets, state.equipped, key, R.petSlots(state)) -- vaga livre: já entra
 		Meta.progress(state, "Egg", 1)
@@ -393,8 +412,9 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 
 	-- Ovo grátis da primeira venda (v0.18.0): garantido, sem gemas, uma vez só. Não é
 	-- compra nem sorteio pago: o ovo é dado, e o pet que sai dele é o prêmio. `roll` em
-	-- [0, 1) vem do servidor. Retorna a chave do pet, ou nil se já foi dado.
-	function R.grantStarterPet(state: State, roll: number): string?
+	-- [0, 1) vem do servidor; `shinyRoll` é o segundo sorteio do Brilhante (v0.19.0).
+	-- Retorna a chave do pet, ou nil se já foi dado.
+	function R.grantStarterPet(state: State, roll: number, shinyRoll: number?): string?
 		if state.starterClaimed then
 			return nil
 		end
@@ -403,7 +423,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			return nil
 		end
 		state.starterClaimed = true
-		local key = Pets.key(Pets.roll(egg, roll), 0)
+		local key = Pets.key(Pets.roll(egg, roll), 0, if shinyRoll ~= nil then Pets.rollShiny(shinyRoll) else false)
 		Pets.add(state.pets, key)
 		Pets.equip(state.pets, state.equipped, key, R.petSlots(state))
 		Meta.progress(state, "Egg", 1)
@@ -528,13 +548,37 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 	end
 
 	-- Um passo de coleta com o jogador em (x, z) da própria piscina. Retorna (itens,
-	-- células alteradas, mutação que mais valeu nesta coleta, ou nil): o terceiro valor
-	-- é o que o servidor usa para o anúncio do jackpot (v0.18.0).
-	function R.collect(state: State, x: number, z: number, dt: number): (number, { number }, { variant: string, value: number }?)
+	-- células alteradas, mutação que mais valeu nesta coleta, ou nil, mapa de
+	-- mutações coletadas): o terceiro valor é o que o servidor usa para o anúncio
+	-- do jackpot (v0.18.0); o quarto é o que vira amostras de troca (v0.19.0).
+	function R.collect(state: State, x: number, z: number, dt: number): (number, { number }, { variant: string, value: number }?, { [number]: string }?)
 		if not poolRules.contains(state.pool, x, z) then
-			return 0, {}, nil
+			return 0, {}, nil, nil
 		end
-		state.collectCarry += R.rate(state) * dt
+		-- v0.19.0 (pacing): a mecânica da zona (formato + tema) muda a VELOCIDADE
+		-- e o VALOR da coleta — nunca a contagem (1 item = 1 item). Sem o módulo
+		-- injetado, os dois multiplicadores são 1.0 e o ritmo é o de antes. A
+		-- coleta passiva (pets e Coletor Automático) não usa a mecânica: ela
+		-- premia quem coleta posicionado.
+		local zoneRate, zoneValue = 1, 1
+		if Zone then
+			zoneRate, zoneValue = Zone.multipliers({
+				shape = state.pool.shape,
+				theme = R.theme(state.phase),
+				x = x, z = z,
+				cells = state.pool.cells,
+				cellSize = state.pool.cellSize,
+				counts = state.pool.counts,
+				total = state.pool.total,
+				activeCount = #state.pool.active,
+				rebirths = state.rebirths,
+				missionsDone = Zone.missionsDone(state),
+				phase = state.phase,
+				tutorial = state.tutorialPool,
+				touch = state.touch,
+			})
+		end
+		state.collectCarry += R.rate(state) * zoneRate * dt
 		local ready = math.floor(state.collectCarry + 1e-6)
 		state.collectCarry -= ready
 		local amount = math.min(ready, R.freeSpace(state))
@@ -542,7 +586,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		local taken, changed, mutated = poolRules.collect(state.pool, x, z, R.stat(state, "Range"), amount, magnet)
 		local itemValue = R.itemValue(state.phase, state.rebirths)
 		state.carried += taken
-		state.carriedValue += taken * itemValue
+		state.carriedValue += taken * itemValue * zoneValue
 		local top = nil
 		if Mutations and mutated then
 			state.carriedValue += Mutations.extraValue(mutated, itemValue)
@@ -550,7 +594,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		end
 		state.totalCollected += taken
 		gathered(state, taken)
-		return taken, changed, top
+		return taken, changed, top, mutated
 	end
 
 	-- Bônus de venda por amigos no servidor (v0.18.0): +10% por amigo, até +40%.
@@ -843,6 +887,8 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			tutorialPool = state.tutorialPool,
 			starterClaimed = state.starterClaimed,
 			mutations = table.clone(state.pool.mutations),
+			samples = table.clone(state.samples),
+			index = state.index,
 			music = state.music,
 			sfx = state.sfx,
 			phaseTime = state.phaseTime,
@@ -1002,6 +1048,16 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		state.sfx = math.floor(math.min(10, num(data.sfx, state.sfx, 0)))
 		state.gems = math.floor(num(data.gems, 0, 0))
 		R.restoreMeta(state, data)
+		-- Amostras de troca (v0.19.0): só variantes conhecidas, até o teto.
+		if Trade then
+			state.samples = Trade.restoreSamples(data.samples)
+		end
+		-- Índice de coleção (v0.19.0): restaura e deriva o progresso retroativo
+		-- que dá para tirar do save (pets, tema atual, fase 1 limpa).
+		if Index then
+			state.index = Index.restore(data.index)
+			Index.derive(state.index, { pets = state.pets, phase = state.phase, rebirths = state.rebirths, bestTime = state.bestTime })
+		end
 		if type(data.rares) == "table" then
 			state.needsRares = false
 			for _, rare in data.rares do
