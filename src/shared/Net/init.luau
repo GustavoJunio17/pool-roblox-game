@@ -52,7 +52,20 @@ function Net.Init()
 	end)
 end
 
+-- Servidor: depois do Net.Init(), todos os remotes declarados existem, então um
+-- nome fora da lista é erro de programação e deve falhar alto aqui (D-066): na
+-- v0.21.0, o WaitForChild de "BuyDecoration" (não declarado em Remotes.luau)
+-- travou o GameService.Init para sempre e o PlotService.Init nunca rodou — o
+-- mundo não foi construído e o mapa sumiu. No cliente, mantém WaitForChild: a
+-- pasta chega por replicação e pode ainda não existir quando o script roda.
 function Net.Get(name: string): RemoteEvent
+	if RunService:IsServer() then
+		local remote = getFolder():FindFirstChild(name)
+		if not remote then
+			error(string.format("RemoteEvent não declarado: %s (adicione em Remotes.luau)", name))
+		end
+		return remote :: RemoteEvent
+	end
 	return getFolder():WaitForChild(name) :: RemoteEvent
 end
 
