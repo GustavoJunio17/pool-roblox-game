@@ -551,7 +551,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 	-- células alteradas, mutação que mais valeu nesta coleta, ou nil, mapa de
 	-- mutações coletadas): o terceiro valor é o que o servidor usa para o anúncio
 	-- do jackpot (v0.18.0); o quarto é o que vira amostras de troca (v0.19.0).
-	function R.collect(state: State, x: number, z: number, dt: number): (number, { number }, { variant: string, value: number }?, { [number]: string }?)
+	function R.collect(state: State, x: number, z: number, dt: number): (number, { number }, { variant: string, value: number }?, { [string]: number }?)
 		if not poolRules.contains(state.pool, x, z) then
 			return 0, {}, nil, nil
 		end
