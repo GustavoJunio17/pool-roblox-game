@@ -9,9 +9,11 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 local Layout = require(ReplicatedStorage.Shared.Logic.Layout)
+local PetAnimations = require(ReplicatedStorage.Shared.Logic.PetAnimations)
 local PoolRules = require(ReplicatedStorage.Shared.Logic.PoolRules)
 local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -30,6 +32,10 @@ local SLOTS = {
 	Vector3.new(6, 2, 5),
 }
 local DIVE_SECONDS = 1.1
+-- No celular a animação é a mesma, só com menos amplitude (mesmo padrão de
+-- EffectsController/PoolController: detalhe reduzido em aparelho fraco).
+local MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local ANIM_AMP = if MOBILE then 0.6 else 1
 
 type Dive = { target: Vector3, age: number }
 type Follower = { list: string, models: { Model }, dives: { [number]: Dive } }
@@ -83,17 +89,23 @@ local function followPets()
 					if select(2, Rules.Pets.parse(model.Name)) == 2 then
 						PetModels.rainbow(model, now)
 					end
-					local bob = Vector3.new(0, math.sin(now * 4 + i) * 0.3, 0)
-					local goal = root.CFrame * CFrame.new((SLOTS[i] or SLOTS[1]) + bob)
+					-- Animação da espécie: cada pet balança, inclina, gira e mergulha
+					-- do seu jeito (PetAnimations). Antes era um balanço igual para todos.
+					local petId = Rules.Pets.parse(model.Name)
+					local pose = PetAnimations.pose(petId, now, i, ANIM_AMP)
+					local goal = root.CFrame
+						* CFrame.new((SLOTS[i] or SLOTS[1]) + Vector3.new(pose.x, pose.y, pose.z))
+						* CFrame.Angles(pose.pitch, pose.yaw, pose.roll)
 					local dive = follower.dives[i]
 					if dive then
 						dive.age += dt
 						if dive.age >= DIVE_SECONDS then
 							follower.dives[i] = nil
 						elseif dive.age < DIVE_SECONDS * 0.55 then
-							-- vai até o ponto coletado, de cabeça para baixo no final
+							-- vai até o ponto coletado, no mergulho da espécie
+							local divePose = PetAnimations.dive(petId, dive.age)
 							goal = CFrame.lookAt(dive.target + Vector3.new(0, 1, 0), dive.target + Vector3.new(0, 0, -2))
-								* CFrame.Angles(-math.rad(35), dive.age * 8, 0)
+								* CFrame.Angles(divePose.pitch, divePose.yaw, divePose.roll)
 							alpha = math.min(1, dt * 9)
 						end
 					end
