@@ -213,3 +213,99 @@
   decidido. Detalhe: com 6 vagas de pet (3 + passe + 2 rebirths), o 6º pet divide a
   posição de seguimento do 1º (`PetController` usa `SLOTS[i] or SLOTS[1]`) — sobreposição
   cosmética, sem erro.
+- **D-057** (v0.19.0) Troca (Trade Plaza): dois jogadores do mesmo servidor
+  trocam pets, estátuas e amostras de bolinha mutada, com guia de valor em
+  pontos (`Logic/TradeRules.luau`, puro e testado; `TradeService` no servidor;
+  `TradeController` no cliente). Fluxo: convite → ofertas dos dois lados →
+  confirmação dupla → validação e execução atômica no servidor. Mudar a
+  oferta desconfirma os dois lados; a posse é validada de novo na execução,
+  então um item vendido/fundido/presenteado entre a oferta e o confirm não
+  some nem duplica — a troca falha e nada se move. Pet equipado desequipa
+  sozinho (como o presente, D-055); estátua no pedestal sai do pedestal
+  sozinha. Cooldown de 10 s por jogador entre trocas concluídas; sessão aberta
+  sem ação expira em 120 s; um jogador só participa de uma troca por vez.
+  Amostra (decisão desta frente): a v0.18.0 deixou o presente de bolinha de
+  fora porque bolinha não tem inventário; a troca usa a mesma ideia com um
+  passo a mais — coletar de célula mutada concede amostras (5% por item
+  mutado, teto de 20 por jogador) num inventário só de troca, sem valor de
+  venda e sem tocar na contagem real. Só a coleta manual concede amostra.
+  Guia de valor em pontos relativos (nunca dinheiro real): pet = base da
+  raridade x força (grau x nível); estátua = 20 x raridade x grau; amostra =
+  5 x multiplicador da variante. A troca não envolve moedas, gemas, Robux,
+  tempo de fase, medalha nem ranking, então não cria atalho para o ranking de
+  tempo (D-017) nem para o passe (a posse de passe continua fora da troca).
+  Alternativa considerada e descartada: trocar a bolinha mutada em si — exigiria
+  inventário de bolinha, que não existe, e mexeria na contagem real da piscina.
+  Integração: os números vivem em `Game.Trade` (movidos de
+  `TradeRules.DEFAULTS`); `GameRules.collect` devolve o mapa de mutações como
+  4º valor e o `GameService` concede as amostras na coleta manual; o botão do
+  menu é a ordem 8 ("Trocar").
+
+- **D-058** (v0.19.0) Índice de coleção / bestiário, com Brilhante ortogonal ao
+  grau. O índice tem 52 entradas (9 espécies x 3 graus, 9 Brilhantes, 3 variantes
+  de bolinha, 7 temas, 6 formatos) e guarda a descoberta mesmo que o pet saia do
+  inventário; saves antigos ganham o progresso retroativo que dá para derivar.
+  "Dourado" e "Arco-íris" já eram os graus de fusão dos pets (x2,2 e x5) e não
+  mudam — o Brilhante é um flag ortogonal ("Id:grau*", x1,5 multiplicando com o
+  grau), então chaves antigas ("Id:grau") continuam válidas e saves antigos
+  carregam como não Brilhante. O Brilhante só nasce no ovo (~1% ao chocar,
+  nunca à venda, nunca sorteio pago: ovos só custam gemas ganhas jogando, D-012),
+  e fundir 3 Brilhantes dá 1 Brilhante do grau acima (fundir sem Brilhante nunca
+  cria Brilhante). Formatos contam quando limpos; temas contam quando vistos, e
+  o selo do tema exige limpar uma piscina nele. Selos não dão bônus (só coleção),
+  para não mexer no equilíbrio. Chance e multiplicador do Brilhante vivem em
+  `Game.Pets` (`ShinyChance = 0,01`, `ShinyMult = 1,5`); o segundo sorteio ao
+  chocar é um `math.random()` separado do sorteio da espécie (sem correlação).
+  Integração: o `GameService` marca as descobertas ao chocar, ao receber
+  presente, ao fundir e ao resgatar pet do passe; o botão do menu é a ordem 10
+  ("Coleção") — a 3 já era da Loja.
+
+- **D-059** (v0.19.0) Passe da temporada: 10 tiers em ~30 dias, trilhas grátis e
+  premium, recompensas certas (nunca sorteio). O XP vem só de ações que o servidor
+  já validou (limpar fase, coletar, missão, evento) — nenhum número do cliente é
+  confiado — e tem teto por piscina, para fase gigante não virar XP gigante. Fim da
+  temporada zera o progresso e expira o que não foi resgatado; a compra premium é
+  por temporada. O item limitado é o Dragão Dourado do tier 10 premium (garantido,
+  não sorteado). O passe não alimenta o ranking de tempo (D-017 já exclui quem tem
+  passe) nem multiplica contagem de itens (D-015). Temporada 1 "Festa na Piscina"
+  (placeholder: 15 dez 2026–14 jan 2027, `StartUnix` a confirmar antes de publicar)
+  e preço premium sugerido de 349 Robux — o que vale é o do Creator Dashboard, e o
+  `GamePassId` continua 0 ("Em breve") até o passe ser criado lá. Integração: o
+  `SeasonPassService` é carregado com require tardio no `GameService.Init`
+  (ele requer o `GameService`, e o require no topo travaria a carga); o
+  `DataService` salva `data.pass` e o resgate chama `GameService.Refresh` para o
+  HUD atualizar na hora. O botão do menu é a ordem 9 ("Passe") — a 8 já era da troca.
+
+- **D-060** (v0.19.0, auditoria de ritmo) Uma mecânica por formato e por tema,
+  com portão de rebirth/missões — e os `Sizes` ficam. A auditoria mediu a
+  escada 8 mil → 2 milhões: os degraus são de 1,5x–2,5x (o "salto de 250x" é
+  cumulativo, em 8 fases), o maior degrau isolado é fase 4 → 5 (50 mil →
+  120 mil, 2,4x) e o tempo por rebirth dobra a cada volta (~5 → ~10 → ~22
+  min). O problema não é o número: as fases 3–9 são o mesmo loop com outra
+  máscara e outro `Flow` — repintura. Por isso a correção é mecânica + portão,
+  não reescrever os `Sizes` (que sustentam sims, medalhas e docs). Cada formato
+  ganha uma zona com bônus (Redonda +25% de coleta no centro, Retangular +20%
+  na faixa, Cruz +30% no cruzamento, Losango +25% de valor no fundo, L +30% de
+  valor no bolso; Quadrada é a base) e cada tema ganha uma regra (Doces −10%
+  coleta / +15% valor, Frutas +10% valor, Gelo +15% velocidade, Ouro −15%
+  coleta / +25% valor, Cristais +20% valor só em coluna íntegra, Planetas +15%
+  coleta; Bolinhas é a base). As zonas fundas destravam por rebirth (1 ou 2)
+  ou missões (8–24), e quem já completou a escada 1–9 destrava tudo (avô —
+  nenhum save antigo perde forma, tema ou progresso). Decisões de
+  implementação: a mecânica é destravada, não a forma — `shapeForPhase`
+  continua determinístico por (fase, rebirths) e os saves carregam
+  byte-idênticos; o módulo é puro (`Logic/ZoneMechanics.luau`, números em
+  `Game.Zone`) e entra no `GameRules` como 8º argumento opcional (como
+  `Mutations`), então sem ele o ritmo é exatamente o de antes; missões
+  concluídas derivam de `issued` (sem campo novo no save); a coleta passiva
+  (pets e Coletor Automático) não usa a mecânica; no toque o efeito é 60%
+  (`state.touch` existe no `State`, mas o servidor ainda não recebe o sinal do
+  cliente — até lá vale o valor de PC). A treino continua Quadrada/Bolinhas sem
+  mecânica. `PoolShapes` e `PoolRules` não precisaram mudar. Medição (sims
+  re-rodadas com a mecânica ligada): a simulação coleta varrendo a piscina
+  (não se posiciona na zona), então mede o pior caso — rebirth 6 em 117,8 min
+  (eram 112,1) e 661 gemas em 180 min (eram 747) no `sim_progress`; no
+  `sim_economy`, rebirth 5 em 127,3 min (eram 132,3). Ou seja: quem não se
+  posiciona fica um pouco mais lento (as penalidades de tema valem na piscina
+  toda e os bônus de formato só na zona); o ganho de jogar posicionado continua
+  sem medir — vale playtest antes de calibrar.

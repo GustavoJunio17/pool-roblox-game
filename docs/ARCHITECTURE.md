@@ -18,10 +18,11 @@ seguindo a máscara (células inativas viram colunas sólidas de grama) e move o
 ## Módulos
 - `shared/Config/Game` números de design
 - `shared/Logic` regras puras (PoolRules, GameRules, Layout, ProfileManager, SessionLock,
-  Mutations, SocialRules)
-- `server/Services` PlotService (mundo e terrenos), GameService (tick, compras), DataService (salvamento)
+  Mutations, SocialRules, TradeRules, IndexRules, SeasonPass, ZoneMechanics)
+- `server/Services` PlotService (mundo e terrenos), GameService (tick, compras), DataService (salvamento),
+  TradeService (trocas), SeasonPassService (passe da temporada)
 - `server/Lib` BackpackModel (mochila visível)
-- `client/Controllers` Pool (bolinhas), Hud, Tutorial (faixa e seta), Audio, Effects
+- `client/Controllers` Pool (bolinhas), Hud, Tutorial (faixa e seta), Audio, Effects, Trade, Index, SeasonPass
 
 ## Competição
 `CompetitionService` (eventos e recordes), `LeaderboardService` (OrderedDataStore e placares) e as regras
@@ -111,3 +112,36 @@ só então confirma. A regra de entrega (`GameRules.grantProduct`) é pura e tes
   2º/5º, Coletor Automático no 3º com 10% + 5 pp por rebirth, teto 25%). `R.rebirthUnlocks`
   lista o que cada rebirth destrava (o pedestal comido pelo teto de 8 não aparece); o
   auto-coletor reusa `passiveCollect` com `helperCollect` e acumula em `autoCarry`.
+
+## v0.19.0
+- `Logic/TradeRules` (puro): guia de valor em pontos, validação de oferta, sessão de dois
+  lados, execução atômica e amostras (`grantSamples`, 5% por item mutado coletado à mão,
+  teto 20). `TradeService` guarda as sessões e os remotes (`TradeInvite`, `TradeAccept`,
+  `TradeDecline`, `TradeAdd`, `TradeRemove`, `TradeConfirm`, `TradeCancel`,
+  `TradeInvited`, `TradeUpdate`); `TradeController` é a janela (ordem 8 no menu). O
+  `GameService` concede as amostras no passo de coleta manual — `GameRules.collect`
+  devolve o mapa de mutações como 4º valor — e o estado ganha `samples` (salvo no perfil).
+  Depois da troca cada cliente pede o estado novo com `RequestState`.
+- `Logic/IndexRules` (puro): 52 entradas, % de conclusão, selos por tema e marcos de
+  25/50/75/100%, lista do que falta com a fonte, `restore`/`derive` retroativo. O Brilhante
+  é um flag ortogonal na chave do pet (`"Id:grau*"`, x1,5 em `Game.Pets.ShinyChance` /
+  `ShinyMult`); `GameRules.hatch` / `grantStarterPet` aceitam um 4º argumento opcional
+  `shinyRoll` (segundo `math.random()` do servidor; sem ele, nunca Brilhante). O `GameService`
+  marca as descobertas ao chocar, presentear, fundir e resgatar pet do passe; o estado ganha
+  `index` (salvo no perfil, não zera no rebirth) e vai no `State` para o `IndexController`
+  (ordem 10 no menu).
+- `Logic/SeasonPass` (puro) + `SeasonPassService`: 10 tiers, XP por ações já validadas
+  (limpar 15, coletar 1/500 itens com teto 15 por piscina, missão 20, evento 5), resgates
+  certos por tier/trilha, rollover de temporada. O serviço é carregado com require tardio
+  no `GameService.Init` (ele requer o `GameService`, e o require no topo travaria a carga);
+  o `DataService` salva `data.pass` e chama `Attach`/`Detach`; o resgate chama
+  `GameService.Refresh` para o HUD atualizar. Remotes `ClaimPassTier` / `PassState`;
+  `SeasonPassController` é a janela (ordem 9 no menu). A posse premium vem de
+  `state.passes.SeasonPass` (7º passe em `Game.Shop.Passes`, `GamePassId = 0` até criar
+  no Dashboard) e nunca é salva.
+- `Logic/ZoneMechanics` (puro): uma mecânica por formato (zona) e por tema (piscina toda),
+  com portão de rebirth/missões e avô para quem completou a escada 1–9. Entra no `GameRules`
+  como 8º argumento opcional (depois de `SocialRules`), junto com `TradeRules` (9º) e
+  `IndexRules` (10º); sem injeção o ritmo é exatamente o de antes. `GameRules.collect` e
+  `stat` aplicam os multiplicadores; a coleta passiva não usa a mecânica. `state.touch`
+  existe no `State` (só da sessão), mas o servidor ainda não recebe o sinal do cliente.

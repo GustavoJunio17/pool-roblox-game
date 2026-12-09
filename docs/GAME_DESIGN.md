@@ -41,6 +41,33 @@ opcional pode ser testado depois (D-055). Amigos no mesmo servidor dão +10% de 
 amigo, até +40% (4 amigos). O bônus de amigos vale para o ranking de tempo como os impulsos
 de gemas: está disponível para todo mundo, sem compra.
 
+## Troca (Trade Plaza) (v0.19.0)
+Dois jogadores do mesmo servidor trocam pets, estátuas e amostras de bolinha
+mutada, com um guia de valor em pontos para comparar os dois lados. A troca é
+uma janela: cada lado oferece itens, os dois confirmam e o servidor valida e
+executa tudo de uma vez — se qualquer item mudou entre a oferta e a
+confirmação (vendeu, fundiu, presenteou), nada se move e os dois confirmam de
+novo. Pet equipado desequipa sozinho ao sair (como o presente); estátua no
+pedestal sai do pedestal sozinha ao sair. Uma troca concluída por jogador a
+cada 10 s; sessão parada por 120 s expira sozinha. A troca é grátis, sem Robux,
+e nunca mexe em moedas, gemas, tempo de fase, medalha ou ranking: os dois
+lados trocam só itens.
+
+Amostra: bolinha não tem inventário — ela mora na piscina — então a bolinha
+mutada em si não é trocável. Quando o jogador coleta de uma célula mutada, uma
+parte dos itens mutados vira "Amostra" num inventário só de troca (teto de 20
+amostras por jogador). A amostra não tem valor de venda, não entra na mochila
+e não muda a contagem real: ela é só o souvenir da mutação, e é ela que
+circula na troca. Só a coleta manual dá amostra — pet ajudante e Coletor
+Automático não. O valor da amostra no guia vem só do multiplicador da
+variante (Dourada x10, Arco-íris x50, Festiva x3).
+
+Guia de valor (pontos relativos, nunca dinheiro real): o valor de um item é o
+que ele custaria para conseguir de novo. Pet: base da raridade (Comum 10, Raro
+25, Épico 60, Lendário 150) vezes a força (grau x nível). Estátua: 20 vezes o
+multiplicador da raridade vezes o do grau. Amostra: 5 vezes o multiplicador da
+variante. A janela mostra o total dos dois lados e diz quem oferece mais.
+
 ## Competição
 Cada jogador tem a sua piscina, lado a lado (decisão do dono do projeto). Disputa pelo placar do servidor
 (Rebirths, Fase, total coletado) e pelas placas sobre cada piscina mostrando o % limpo.
@@ -62,6 +89,40 @@ Retangular, repetindo). A grade cresce com o tier (28 nas fases 1-3, 32 nas 4-6,
 ativas e o botão Subir no fundo. Na tela, desenhar 1 milhão de bolinhas é impossível, então o cliente só
 desenha as camadas do topo e o nível visual desce proporcionalmente ao que falta — o HUD e a economia usam
 a contagem real. Temas em ciclo: bolinhas, doces, frutas, gelo, ouro, cristais, planetas.
+
+## Mecânica por zona (v0.19.0)
+Cada formato e cada tema tem uma mecânica própria, além do visual: a fase não
+é só um número maior. A mecânica muda a velocidade de coleta ou o valor de
+venda — nunca a contagem (1 item coletado continua sendo 1 item na mochila e
+na venda). A piscina de treino é sempre Quadrada/Bolinhas sem mecânica: o
+jogador novo aprende a base antes de ganhar bônus de zona.
+
+| Formato | Mecânica | Onde vale | Efeito |
+|---|---|---|---|
+| Quadrada | Praça aberta | tudo | base |
+| Redonda | Correnteza | centro | coleta +25% |
+| Retangular | Pista | faixa central | coleta +20% |
+| Cruz | Encruzilhada | cruzamento dos braços | coleta +30% |
+| Losango | Fundo profundo | centro | valor +25% |
+| L | Bolso do canto | canto dos braços | valor +30% |
+
+| Tema | Mecânica | Efeito |
+|---|---|---|
+| Bolinhas | Base | — |
+| Doces | Grudento | coleta −10%, valor +15% |
+| Frutas | Suculenta | valor +10% |
+| Gelo | Esgorregadio | velocidade +15% |
+| Ouro | Pesado | coleta −15%, valor +25% |
+| Cristais | Frágil | valor +20% só em coluna íntegra |
+| Planetas | Gravidade baixa | coleta +15% |
+
+As mecânicas das zonas mais fundas são destravadas por rebirth ou missões:
+Cruz, Losango, Gelo e Ouro no rebirth 1 (ou 8–12 missões); L, Cristais e
+Planetas no rebirth 2 (ou 18–24 missões). Quem já completou a escada 1–9 uma
+vez destrava tudo (os saves antigos não perdem nada: as formas e os temas não
+mudam, só o bônus novo é que passa a valer). No celular o efeito é 60% do
+valor (1.25 vira 1.15). A coleta dos pets e do Coletor Automático não usa a
+mecânica da zona: ela premia quem coleta posicionado.
 
 ## Itens raros e pets
 Raros brilham acima da piscina (5 numa piscina nova, depois 1 a cada 45 s): Gema (1), Diamante (5) e Baú
@@ -100,7 +161,14 @@ primeiro rebirth em ~4-5 min (4,8 min na simulação de economia, 3,7 min na de 
 segundo em ~8-12 min, terceiro em ~17-28 min. Em 180 min de jogo ativo: 6 rebirths, 747 gemas,
 74 ovos, 32 estátuas. A simulação não conta o tempo de subir do poço, então o real deve ser mais
 lento. Medalha de ouro (3 min) é apertada na 1ª piscina (2,3 min na simulação, sem contar a
-subida do poço) e passa a valer mesmo nas fases seguintes.
+subida do poço) e passa a valer mesmo nas fases seguintes. Com as mecânicas de zona ligadas
+(v0.19.0), as simulações foram re-rodadas: a simulação coleta varrendo a piscina inteira (não
+se posiciona na zona), então ela mede o pior caso — rebirth 6 em 117,8 min (eram 112,1) e
+661 gemas em 180 min (eram 747). O motivo: as penalidades de tema (Doces −10%, Ouro −15% de
+coleta) valem na piscina toda, enquanto os bônus de formato só valem dentro da zona — quem
+não se posiciona sente só a penalidade. Quem coleta posicionado na zona ganha +20–30% de
+taxa naquela zona; o ganho real de jogar posicionado ainda não foi medido — é estimativa,
+não simulação, e vale playtest antes de calibrar.
 
 ## Loja (Robux, compra única)
 | Passe | Efeito |
@@ -165,6 +233,39 @@ Cada espécie anima o modelo inteiro do seu jeito (`src/shared/Logic/PetAnimatio
 | Baleia | flutua majestosa e lenta, alta | pulo com jato | em arco profundo, -60° |
 | Dragão | voa alto batendo asa (pitch + roll rápidos) | looping (giro 360° no pitch) | em picada, -45° |
 
+## Índice de coleção (v0.19.0)
+A janela Coleção mostra tudo que existe para juntar no jogo, com % de conclusão,
+selos e a lista do que falta com onde conseguir. São 52 entradas: 9 espécies de pet
+x 3 graus (Normal, Dourado, Arco-íris) = 27, 9 Brilhantes (um por espécie), 3
+variantes de bolinha (Dourada, Arco-íris, Festiva), 7 temas e 6 formatos. A
+descoberta fica guardada mesmo que o pet saia do inventário (presente ou fusão):
+o índice é memória, não inventário. Saves antigos ganham o progresso retroativo
+que dá para derivar (pets que ainda têm, tema atual, fase 1 limpa); formatos
+limpos antes da v0.19.0 (fora a fase 1) começam do zero, porque o save não
+guardava isso.
+
+- **Pets:** cada espécie mostra os 3 graus (● descoberto, ○ faltando) e a estrela
+  ✦ quando já teve um Brilhante da espécie. Quem falta mostra o ovo e a chance.
+- **Brilhante:** variante ortogonal ao grau — um pet Brilhante é "Id:grau*" e vale
+  x1,5 de força, multiplicando com o grau (Dourado Brilhante x3,3; Arco-íris
+  Brilhante x7,5). Nasce só no ovo, com ~1% de chance ao chocar; nunca está à
+  venda, nunca é sorteio pago (ovos só custam gemas ganhas jogando). Não muda a
+  contagem de nada: 1 item coletado continua sendo 1 item.
+- **Fusão com Brilhante:** 3 Brilhantes iguais viram 1 Brilhante do grau acima;
+  fundir sem Brilhante nunca cria Brilhante. O grau máximo (Arco-íris) não funde.
+- **Variantes de bolinha:** Dourada (célula mutada, ~1% das células), Arco-íris
+  (~0,2%) e Festiva (só durante eventos, 2 células por evento). Conta quando o
+  jogador coleta da célula mutada.
+- **Temas:** contam quando vistos (entrar numa fase com o tema). O selo do tema
+  exige limpar uma piscina nele. Quem falta mostra as fases do ciclo (ex.:
+  Planetas nas fases 7, 14, 21...).
+- **Formatos:** contam quando a piscina é limpa naquele formato. Quem falta mostra
+  onde cai (ex.: Cruz na fase 3; Quadrada nas fases 1-2, sempre).
+- **Selos:** um por tema (piscina limpa no tema) e marcos de colecionador a 25%,
+  50%, 75% e 100% ("Colecionador Iniciante", "Colecionador", "Colecionador
+  Veterano", "Mestre Colecionador"). Selos são só coleção: não dão bônus, para
+  não mexer no equilíbrio.
+
 ## Loja (v0.10.0)
 - Impulsos de 5 min com gemas: Moedas x2, Turbo Coletor, Mochila Elástica, Trevo da Sorte.
 - Visuais do sugador e rastros, com moedas ou gemas.
@@ -202,3 +303,23 @@ pets e gemas.
 
 ## Voltar todo dia (v0.10.0)
 Prêmio diário de 7 dias seguidos (5 a 40 gemas) e 3 missões sempre ativas que pagam gemas.
+
+## Passe da Temporada (v0.19.0)
+Temporada de 30 dias ("Festa na Piscina", a primeira), com 10 tiers e duas trilhas:
+grátis e premium. O progresso (XP do passe) vem de jogar: limpar uma fase (15 XP),
+coletar (1 XP a cada 500 itens, teto de 15 XP por piscina), cumprir uma missão
+(20 XP) e participar de um evento (5 XP, se coletou 100 itens durante ele). O tier 10
+precisa de 3.800 XP no total — um jogador regular (30 min/dia) chega lá por volta do
+dia 20-24 da temporada, não num fim de semana.
+
+Recompensas são CERTAS, nunca sorteio: cada tier lista exatamente o que dá. Trilha
+grátis: 165 gemas ao longo da temporada e, no tier 10, uma Foca garantida. Trilha
+premium (passe pago com Robux, por temporada): 200 gemas, um Tubarão garantido no
+tier 5 e um Dragão Dourado garantido no tier 10 — o item limitado da temporada (só
+sai daqui ou fundindo 3 Dragões). Quem compra o passe no meio da temporada libera
+os tiers premium que já alcançou.
+
+Quando a temporada acaba, o progresso zera e as recompensas não resgatadas expiram;
+a compra premium vale só para aquela temporada. O passe não mexe em contagem de
+itens (1 item coletado continua sendo 1 item) nem no ranking de tempo: quem tem
+qualquer passe já fica fora dele, como os outros passes.
