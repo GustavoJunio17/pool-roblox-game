@@ -72,7 +72,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("pets sobem de nível coletando, até o máximo", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		P.add(s.pets, "Patinho:0")
 		P.equipBest(s.pets, s.equipped, 3)
 		assert(P.level(0) == 1)

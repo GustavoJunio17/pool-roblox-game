@@ -35,8 +35,8 @@ return function(test: (string, () -> ()) -> ())
 		assert(R.deserialize({}).tutorial == 1)
 	end)
 
-	test("começa com 8 mil bolinhas pegando 6 por vez", function()
-		local s = R.newState()
+	test("a fase 1 tem 8 mil bolinhas pegando 6 por vez", function()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		assert(s.pool.total == 8000 and s.pool.remaining == 8000)
 		assert(R.stat(s, "Collector") == 6)
 		-- a fase 1 é Quadrada cheia: o centro (0,0) é ativo

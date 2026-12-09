@@ -155,7 +155,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("buffs entram em coleta, venda, mochila, alcance, sorte, velocidade e limpeza", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		local baseCollector = R.stat(s, "Collector")
 		S.add(s.statues, "Coletor", "Comum", 0)
 		assert(R.placeStatue(s, "Coletor:Comum:0", 1))
@@ -188,7 +188,7 @@ return function(test: (string, () -> ()) -> ())
 
 	test("estátua Pet aumenta a força e o XP dos pets", function()
 		local function withPet(statue: boolean): (number, number)
-			local s = R.newState()
+			local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 			s.gems = 100
 			assert(R.hatch(s, "Praia", 0.1))
 			local key = s.equipped[1]
@@ -212,12 +212,12 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("limpar a piscina pode dar estátua (sorteio no servidor)", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		s.pool.remaining = 0
 		local with = R.tryAdvance(s, seqRng({ 0.1, 0.0, 0.0 }))
 		assert(with and with.statue and with.statue.id == "Coletor" and with.statue.rarity == "Comum")
 		assert(S.count(s.statues, "Coletor:Comum:0") == 1)
-		local s2 = R.newState()
+		local s2 = R.newState(true)
 		s2.pool.remaining = 0
 		local without = R.tryAdvance(s2, function() return 0.99 end)
 		assert(without and without.statue == nil and next(s2.statues) == nil)

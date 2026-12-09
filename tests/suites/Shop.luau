@@ -39,7 +39,7 @@ return function(test: (string, () -> ()) -> ())
 
 	test("quem usa passe não marca tempo no ranking", function()
 		for _, paid in { false, true } do
-			local s = R.newState()
+			local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 			if paid then
 				s.passes.Sell = true
 			end
@@ -94,7 +94,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("quem comprou produto não marca tempo no ranking", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		R.grantProduct(s, "CoinsSmall", "a")
 		s.phaseTime = 200
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
@@ -103,7 +103,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("passe Colecionador chega ao estado e tira do ranking", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		assert(not R.hasPass(s, "Collector"))
 		s.passes.Collector = true
 		assert(R.hasPass(s, "Collector"))
@@ -114,7 +114,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("produto de estátua entrega 1 lendária garantida, uma vez só, e fica salvo", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		assert(R.grantProduct(s, "StatueLegendaryCollector", "s1"))
 		assert(S.count(s.statues, "Coletor:Lendário:0") == 1 and s.paid)
 		assert(not R.grantProduct(s, "StatueLegendaryCollector", "s1"))
