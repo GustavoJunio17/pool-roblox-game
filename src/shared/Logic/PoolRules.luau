@@ -27,6 +27,7 @@ export type Pool = {
 	total: number,
 	remaining: number,
 	counts: { number },
+	mutations: { [number]: string }, -- célula mutada -> variante (v0.18.0); some quando esvazia
 	shape: string,
 	phase: number,
 	rebirths: number,
@@ -65,6 +66,7 @@ function PoolRules.new(gridSize: number, cellSize: number, total: number, shape:
 		total = total,
 		remaining = total,
 		counts = counts,
+		mutations = {},
 		shape = shape,
 		phase = phase,
 		rebirths = rebirths,
@@ -139,12 +141,15 @@ local DIG_SLOPE = 3
 
 -- Tira até `amount` itens ao alcance de (x, z), abrindo uma cratera em cone: o centro desce mais que as
 -- bordas, e depois `settle` faz os vizinhos escorrerem para dentro.
--- `anywhere` ignora o raio (ímã e pets). Retorna (quantidade, colunas alteradas).
-function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amount: number, anywhere: boolean): (number, { number })
+-- `anywhere` ignora o raio (ímã e pets). Retorna (quantidade, colunas alteradas, mutadas coletadas):
+-- o terceiro valor diz quantos itens de cada variante saíram ({ Dourada = n, ... }), para o valor
+-- extra da venda e o jackpot. A mutação é da célula: quando ela esvazia, a mutação some.
+function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amount: number, anywhere: boolean): (number, { number }, { [string]: number })
 	amount = math.floor(math.min(amount, pool.remaining))
 	local changed: { number } = {}
+	local mutated: { [string]: number } = {}
 	if amount <= 0 then
-		return 0, changed
+		return 0, changed, mutated
 	end
 
 	-- o desnível da cratera é proporcional à altura média das colunas: sem isso, numa piscina de
@@ -188,6 +193,13 @@ function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amo
 		local grab = math.min(handful, left, pool.counts[best])
 		pool.counts[best] -= grab
 		left -= grab
+		local variant = pool.mutations[best]
+		if variant then
+			mutated[variant] = (mutated[variant] or 0) + grab
+			if pool.counts[best] == 0 then
+				pool.mutations[best] = nil -- a mutação some com os últimos itens da célula
+			end
+		end
 		if not touched[best] then
 			touched[best] = true
 			table.insert(changed, best)
@@ -196,7 +208,7 @@ function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amo
 
 	local taken = amount - left
 	pool.remaining -= taken
-	return taken, changed
+	return taken, changed, mutated
 end
 
 -- Escorrimento: enquanto uma coluna estiver mais de `maxStep` itens acima de uma vizinha ATIVA, o
@@ -252,7 +264,26 @@ function PoolRules.settle(pool: Pool, maxStep: number, maxMoves: number): { numb
 	return moves
 end
 
--- Reconstrói uma piscina a partir das contagens salvas; dados inválidos viram piscina cheia.
+-- Concentra os itens que restam nas células dadas (a piscina de treino: as bolinhas
+-- ficam no meio, onde o jogador chega em segundos, em vez de 1 por célula espalhada
+-- pela grade toda — com 200 itens em 784 células, a primeira venda demoraria minutos
+-- de caminhada). O total restante não muda; só a distribuição. O escorrimento depois
+-- espalha o monte num cone, mas o grosso fica no meio no primeiro minuto.
+function PoolRules.concentrate(pool: Pool, cells: { number })
+	local remaining = pool.remaining
+	local counts = table.create(#pool.counts, 0)
+	local n = #cells
+	if n > 0 and remaining > 0 then
+		local base = remaining // n
+		for _, i in cells do
+			counts[i] = base
+		end
+		for j = 0, remaining % n - 1 do
+			counts[cells[(j * 389) % n + 1]] += 1
+		end
+	end
+	pool.counts = counts
+end
 -- `saved` aceita a lista de contagens ou uma tabela com o campo `counts` (e, se houver, `unit`,
 -- que é ignorado: saves antigos guardavam quantos itens cada bolinha desenhada valia, e esse
 -- multiplicador não existe mais). Itens salvos em células hoje inativas (o formato da fase

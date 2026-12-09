@@ -7,5 +7,7 @@ local PoolRules = require(script.Parent.PoolRules)
 local PetRules = require(script.Parent.PetRules)
 local MetaRules = require(script.Parent.MetaRules)
 local StatueRules = require(script.Parent.StatueRules)
+local Mutations = require(script.Parent.Mutations)
+local SocialRules = require(script.Parent.SocialRules)
 
-return GameRules.new(Game, PoolRules, PetRules, MetaRules, StatueRules)
+return GameRules.new(Game, PoolRules, PetRules, MetaRules, StatueRules, Mutations, SocialRules)

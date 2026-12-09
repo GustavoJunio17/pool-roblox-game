@@ -39,6 +39,11 @@ export type State = {
 	needsRares: boolean, -- piscina nova esperando os raros aparecerem
 	collectCarry: number, -- frações de bolinha acumuladas entre ticks (não são salvas)
 	petCarry: number,
+	autoCarry: number, -- idem, do Coletor Automático (rebirth 3)
+	tutorialPool: boolean, -- piscina de treino de 200 itens (v0.18.0); some ao limpá-la
+	starterClaimed: boolean, -- ovo grátis da primeira venda já foi dado (v0.18.0)
+	friends: number, -- amigos no servidor agora (só da sessão; não é salvo)
+	visiting: number?, -- lote que está visitando, ou nil (só da sessão; não é salvo)
 	passes: { [string]: boolean }, -- vem do Roblox a cada entrada; não é salvo
 	paid: boolean, -- já comprou produto com Robux (não concorre no ranking de tempo)
 	receipts: { string }, -- compras já entregues, para nunca entregar duas vezes
@@ -49,19 +54,23 @@ export type State = {
 
 export type Rare = { cell: number, kind: string }
 
-export type Clear = { bonus: number, phase: number, time: number, medal: string?, medalBonus: number, assisted: boolean, statue: any? }
+export type Clear = { bonus: number, phase: number, time: number, medal: string?, medalBonus: number, assisted: boolean, statue: any?, tutorial: boolean }
 
 -- tempo de quem já tinha a piscina pela metade antes das medalhas: não concorre
 local UNTIMED = 1e6
 
-function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: any, statueRules: any?)
+function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: any, statueRules: any?, mutationsRules: any?, socialRules: any?)
 	local R = {}
 	local Pets = petRules.new(config)
 	local Meta = metaRules.new(config)
 	local Statues = if statueRules then statueRules.new(config) else nil
+	local Mutations = if mutationsRules then mutationsRules.new(config) else nil
+	local Social = if socialRules then socialRules.new(config) else nil
 	R.Pets = Pets
 	R.Meta = Meta
 	R.Statues = Statues
+	R.Mutations = Mutations
+	R.Social = Social
 
 	function R.phaseItems(phase: number): number
 		local sizes = config.Pool.Sizes
@@ -85,25 +94,32 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 	-- Quantos itens vale cada bolinha DESENHADA no cliente (só visual; a economia usa itens reais).
 	-- A pilha desenhada é limitada ao teto do tier (PoolShapes.depthForPhase): piscinas gigantes
 	-- desenham cada bolinha valendo vários itens, mas só na tela — 1 item coletado continua sendo
-	-- 1 item na mochila e na venda.
-	function R.renderUnit(phase: number, rebirths: number?): number
-		local total = R.phaseItems(phase)
+	-- 1 item na mochila e na venda. `total` é o tamanho da piscina: o da fase, ou o da piscina
+	-- de treino (v0.18.0), que é bem menor e por isso bem mais rasa.
+	function R.renderUnitFor(total: number, phase: number, rebirths: number?): number
 		local _, _, active = poolShape(phase, rebirths or 0)
 		local maxLayers = math.max(1, math.floor(PoolShapes.depthForPhase(phase) / config.Pool.LayerHeight))
 		local tallest = math.ceil(total / active) -- coluna mais alta, em itens
 		return math.max(1, math.ceil(tallest / maxLayers))
 	end
 
+	function R.renderUnit(phase: number, rebirths: number?): number
+		return R.renderUnitFor(R.phaseItems(phase), phase, rebirths)
+	end
+
 	-- Profundidade VISUAL do poço de uma fase: a altura da pilha desenhada, limitada pelo teto do
 	-- tier (30 nas fases 1-3, 55 nas 4-6, 80 nas 7+). O fundo fica a esta profundidade; o nível
 	-- onde o jogador anda desce proporcionalmente a remaining/total. Não é a economia: o total de
 	-- itens da fase não muda com a profundidade.
-	function R.phaseDepth(phase: number, rebirths: number?): number
-		local total = R.phaseItems(phase)
+	function R.poolDepthFor(total: number, phase: number, rebirths: number?): number
 		local _, _, active = poolShape(phase, rebirths or 0)
 		local tallest = math.ceil(total / active)
-		local layers = math.ceil(tallest / R.renderUnit(phase, rebirths))
+		local layers = math.ceil(tallest / R.renderUnitFor(total, phase, rebirths))
 		return layers * config.Pool.LayerHeight
+	end
+
+	function R.phaseDepth(phase: number, rebirths: number?): number
+		return R.poolDepthFor(R.phaseItems(phase), phase, rebirths)
 	end
 
 	function R.itemValue(phase: number, rebirths: number): number
@@ -153,12 +169,15 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 
 	function R.petSlots(state: State): number
 		return config.Pets.MaxEquipped + (if state.passes.PetSlot then config.Shop.ExtraPetSlots else 0)
+			+ R.rebirthPetSlots(state.rebirths)
 	end
 
-	-- Quantos pedestais o jogador pode usar: 6 iniciais, +1 com o passe Colecionador, máx. 8.
+	-- Quantos pedestais o jogador pode usar: 6 iniciais, +1 com o passe Colecionador,
+	-- +1 por rebirth com pedestal (v0.18.0), máx. 8 (o jardim tem 8 lugares).
 	function R.statueSlots(state: State): number
 		return math.min(config.Statues.MaxSlots,
-			config.Statues.BaseSlots + (if state.passes.Collector then config.Statues.PassSlots else 0))
+			config.Statues.BaseSlots + (if state.passes.Collector then config.Statues.PassSlots else 0)
+				+ R.rebirthPedestals(state.rebirths))
 	end
 
 	-- Buffs das estátuas nos pedestais (só os pedestais liberados contam).
@@ -259,12 +278,42 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return math.floor(def.Cost * def.CostGrowth ^ level)
 	end
 
-	local function newPool(phase: number, rebirths: number): any
+	-- Uma piscina nova, já com as mutações sorteadas (v0.18.0). `total` só muda na
+	-- piscina de treino; sem ele, é o tamanho da fase.
+	local function newPool(phase: number, rebirths: number, total: number?, random: (() -> number)?): any
 		local shape, gridSize = poolShape(phase, rebirths)
-		return poolRules.new(gridSize, config.Pool.CellSize, R.phaseItems(phase), shape, phase, rebirths)
+		local pool = poolRules.new(gridSize, config.Pool.CellSize, total or R.phaseItems(phase), shape, phase, rebirths)
+		if Mutations then
+			pool.mutations = Mutations.roll(pool.active, random)
+		end
+		return pool
 	end
 
-	function R.newState(): State
+	-- `fullPool`: fase 1 cheia, sem piscina de treino (só para testes que precisam da
+	-- fase 1; jogador novo de verdade sempre começa na treino).
+	function R.newState(fullPool: boolean?): State
+		local tutorialItems = if fullPool or not config.Tutorial then nil else config.Tutorial.PoolItems
+		local pool = if tutorialItems then newPool(1, 0, tutorialItems) else newPool(1, 0)
+		if tutorialItems then
+			-- as bolinhas da treino ficam no meio da piscina: o jogador nasce de frente
+			-- para elas e enche a mochila em segundos, em vez de caçar 1 bolinha por célula
+			-- na grade toda (ver PoolRules.concentrate)
+			local activeSet: { [number]: boolean } = {}
+			for _, cell in pool.active do
+				activeSet[cell] = true
+			end
+			local middle: { number } = {}
+			local start = math.floor((pool.cells - 6) / 2) + 1
+			for row = start, start + 5 do
+				for col = start, start + 5 do
+					local cell = (row - 1) * pool.cells + col
+					if activeSet[cell] then
+						table.insert(middle, cell)
+					end
+				end
+			end
+			poolRules.concentrate(pool, middle)
+		end
 		local state: State = {
 			coins = 0,
 			carried = 0,
@@ -273,7 +322,10 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			rebirths = 0,
 			totalCollected = 0,
 			upgrades = {},
-			pool = newPool(1, 0),
+			-- quem nunca jogou começa na piscina de treino (200 itens), não nos 8 mil da
+			-- fase 1: a primeira venda, o primeiro upgrade e a primeira limpeza cabem no
+			-- primeiro minuto (v0.18.0). Ao limpá-la, a piscina vira a fase 1 normal.
+			pool = pool,
 			tutorial = 1,
 			phaseTime = 0,
 			bestTime = 0,
@@ -294,6 +346,11 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			needsRares = true,
 			collectCarry = 0,
 			petCarry = 0,
+			autoCarry = 0,
+			tutorialPool = tutorialItems ~= nil,
+			starterClaimed = false,
+			friends = 0,
+			visiting = nil,
 			passes = {},
 			paid = false,
 			receipts = {},
@@ -332,6 +389,45 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		Pets.equip(state.pets, state.equipped, key, R.petSlots(state)) -- vaga livre: já entra
 		Meta.progress(state, "Egg", 1)
 		return key
+	end
+
+	-- Ovo grátis da primeira venda (v0.18.0): garantido, sem gemas, uma vez só. Não é
+	-- compra nem sorteio pago: o ovo é dado, e o pet que sai dele é o prêmio. `roll` em
+	-- [0, 1) vem do servidor. Retorna a chave do pet, ou nil se já foi dado.
+	function R.grantStarterPet(state: State, roll: number): string?
+		if state.starterClaimed then
+			return nil
+		end
+		local egg = Pets.egg(config.Tutorial.StarterEgg or "Praia")
+		if not egg then
+			return nil
+		end
+		state.starterClaimed = true
+		local key = Pets.key(Pets.roll(egg, roll), 0)
+		Pets.add(state.pets, key)
+		Pets.equip(state.pets, state.equipped, key, R.petSlots(state))
+		Meta.progress(state, "Egg", 1)
+		return key
+	end
+
+	-- Uma célula nova mutada (o respawn do servidor). Retorna a célula, ou nil.
+	function R.spawnMutation(state: State, random: (() -> number)?): number?
+		if not Mutations then
+			return nil
+		end
+		local cell, variant = Mutations.spawnOne(state.pool.active, state.pool.counts, state.pool.mutations, random)
+		if cell then
+			state.pool.mutations[cell] = variant
+		end
+		return cell
+	end
+
+	-- O evento aplica Festiva em algumas células. Retorna as células aplicadas.
+	function R.applyEventMutations(state: State, random: (() -> number)?): { number }
+		if not Mutations then
+			return {}
+		end
+		return Mutations.applyEvent(state.pool.active, state.pool.counts, state.pool.mutations, config.Mutations.EventCells or 0, random)
 	end
 
 	function R.rareKind(id: string): any
@@ -384,24 +480,46 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return got
 	end
 
-	-- Os pets coletam sozinhos para a mochila, de um ponto sorteado da piscina.
-	function R.helperCollect(state: State, dt: number, random: () -> number): (number, { number })
-		local helper = R.petBonus(state).helper
-		if helper <= 0 or state.pool.remaining <= 0 then
-			return 0, {}
+	-- Coleta passiva de uma célula sorteada: os pets e o Coletor Automático usam o mesmo
+	-- caminho — só muda de onde vem a fração do ritmo e onde sobram as frações de item.
+	-- Bolinha mutada vale mais para quem quer que a pegue (o extra é no valor, não na
+	-- contagem). Retorna (itens, células alteradas, fração acumulada).
+	local function passiveCollect(state: State, fraction: number, dt: number, random: () -> number, carry: number): (number, { number }, number)
+		if fraction <= 0 or state.pool.remaining <= 0 then
+			return 0, {}, carry
 		end
-		state.petCarry += R.rate(state) * helper * dt
-		local ready = math.floor(state.petCarry + 1e-6)
-		state.petCarry -= ready
+		carry += R.rate(state) * fraction * dt
+		local ready = math.floor(carry + 1e-6)
+		carry -= ready
 		local amount = math.min(ready, R.freeSpace(state))
 		-- o ponto sorteado é uma célula ativa do formato atual
 		local cell = state.pool.active[math.floor(random() * #state.pool.active) + 1]
 		local x, z = poolRules.cellCenter(state.pool, cell)
-		local taken, changed = poolRules.collect(state.pool, x, z, 0, amount, true)
+		local taken, changed, mutated = poolRules.collect(state.pool, x, z, 0, amount, true)
+		local itemValue = R.itemValue(state.phase, state.rebirths)
 		state.carried += taken
-		state.carriedValue += taken * R.itemValue(state.phase, state.rebirths)
+		state.carriedValue += taken * itemValue
+		if Mutations and mutated then
+			state.carriedValue += Mutations.extraValue(mutated, itemValue)
+		end
 		state.totalCollected += taken
 		gathered(state, taken)
+		return taken, changed, carry
+	end
+
+	-- Os pets coletam sozinhos para a mochila, de um ponto sorteado da piscina.
+	function R.helperCollect(state: State, dt: number, random: () -> number): (number, { number })
+		local taken, changed, carry = passiveCollect(state, R.petBonus(state).helper, dt, random, state.petCarry)
+		state.petCarry = carry
+		return taken, changed
+	end
+
+	-- O Coletor Automático (rebirth 3, v0.18.0) coleta sozinho, mesmo longe da piscina:
+	-- uma fração do ritmo do jogador, sem precisar de pet. Não é mochila infinita: o
+	-- que ele pega ocupa espaço na mochila como qualquer coleta.
+	function R.autoCollect(state: State, dt: number, random: () -> number): (number, { number })
+		local taken, changed, carry = passiveCollect(state, R.autoCollectorRate(state.rebirths), dt, random, state.autoCarry)
+		state.autoCarry = carry
 		return taken, changed
 	end
 
@@ -409,22 +527,40 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return math.max(0, math.floor(R.stat(state, "Backpack")) - state.carried)
 	end
 
-	-- Um passo de coleta com o jogador em (x, z) da própria piscina.
-	function R.collect(state: State, x: number, z: number, dt: number): (number, { number })
+	-- Um passo de coleta com o jogador em (x, z) da própria piscina. Retorna (itens,
+	-- células alteradas, mutação que mais valeu nesta coleta, ou nil): o terceiro valor
+	-- é o que o servidor usa para o anúncio do jackpot (v0.18.0).
+	function R.collect(state: State, x: number, z: number, dt: number): (number, { number }, { variant: string, value: number }?)
 		if not poolRules.contains(state.pool, x, z) then
-			return 0, {}
+			return 0, {}, nil
 		end
 		state.collectCarry += R.rate(state) * dt
 		local ready = math.floor(state.collectCarry + 1e-6)
 		state.collectCarry -= ready
 		local amount = math.min(ready, R.freeSpace(state))
 		local magnet = state.pool.remaining <= state.pool.total * config.Pool.MagnetFraction
-		local taken, changed = poolRules.collect(state.pool, x, z, R.stat(state, "Range"), amount, magnet)
+		local taken, changed, mutated = poolRules.collect(state.pool, x, z, R.stat(state, "Range"), amount, magnet)
+		local itemValue = R.itemValue(state.phase, state.rebirths)
 		state.carried += taken
-		state.carriedValue += taken * R.itemValue(state.phase, state.rebirths)
+		state.carriedValue += taken * itemValue
+		local top = nil
+		if Mutations and mutated then
+			state.carriedValue += Mutations.extraValue(mutated, itemValue)
+			top = Mutations.topMutated(mutated, itemValue)
+		end
 		state.totalCollected += taken
 		gathered(state, taken)
-		return taken, changed
+		return taken, changed, top
+	end
+
+	-- Bônus de venda por amigos no servidor (v0.18.0): +10% por amigo, até +40%.
+	-- É de graça para todo mundo, então vale para o ranking de tempo como os impulsos
+	-- de gemas (ver D-027) — nada comprado entra aqui.
+	function R.friendsBonus(state: State): number
+		if not Social then
+			return 0
+		end
+		return Social.friendsBonus(state.friends)
 	end
 
 	-- Vende a mochila. Retorna as moedas ganhas.
@@ -437,7 +573,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			multiplier *= 2
 		end
 		local vip = if state.passes.Vip then config.Shop.VipSellBonus else 0
-		local bonus = 1 + R.petBonus(state).value + R.statueBuffs(state).Sell + vip
+		local bonus = 1 + R.petBonus(state).value + R.statueBuffs(state).Sell + vip + R.friendsBonus(state)
 		local gained = math.floor(state.carriedValue * bonus * multiplier)
 		state.coins += gained
 		state.carried = 0
@@ -457,12 +593,33 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 
 	-- Se a piscina acabou, paga os bônus, sorteia uma estátua e passa de fase.
 	-- `random` em [0, 1) vem do servidor; sem ele, math.random. Retorna o resumo, ou nil.
+	-- A piscina de treino (v0.18.0) não passa de fase: ela vira a fase 1 normal (8 mil),
+	-- paga só o bônus de limpeza e não dá medalha, recorde nem estátua — e o servidor
+	-- não reporta essa limpeza para a competição (`tutorial = true`).
 	function R.tryAdvance(state: State, random: (() -> number)?): Clear?
 		if state.pool.remaining > 0 then
 			return nil
 		end
 		local bonus = math.floor(state.pool.total * R.itemValue(state.phase, state.rebirths)
 			* config.Economy.ClearBonusFraction * (1 + R.statueBuffs(state).Clear))
+		if state.tutorialPool then
+			state.tutorialPool = false
+			state.coins += bonus
+			state.phaseTime = 0
+			state.pool = newPool(1, state.rebirths, nil, random)
+			state.rares = {}
+			state.needsRares = true
+			return {
+				bonus = bonus,
+				phase = 1,
+				time = 0,
+				medal = nil,
+				medalBonus = 0,
+				assisted = false,
+				statue = nil,
+				tutorial = true,
+			}
+		end
 		local time = state.phaseTime
 		local medal = R.medal(time)
 		local medalBonus = if medal then math.floor(bonus * medal.Bonus) else 0
@@ -475,6 +632,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			medalBonus = medalBonus,
 			assisted = assisted,
 			statue = nil,
+			tutorial = false,
 		}
 		if Statues then
 			local drop = Statues.rollDrop(state.phase, state.passes.Collector == true, random)
@@ -489,7 +647,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		state.coins += bonus + medalBonus
 		state.phase += 1
 		state.phaseTime = 0
-		state.pool = newPool(state.phase, state.rebirths)
+		state.pool = newPool(state.phase, state.rebirths, nil, random)
 		state.rares = {}
 		state.needsRares = true
 		return result
@@ -581,6 +739,73 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return config.Rebirth.BasePhase + config.Rebirth.PhaseStep * rebirths
 	end
 
+	-- Quantos pedestais extras os rebirths já deram (antes do teto MaxSlots).
+	function R.rebirthPedestals(rebirths: number): number
+		local n = 0
+		for _, at in config.Rebirth.PedestalAt or {} do
+			if rebirths >= at then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	-- Quantas vagas de pet extras os rebirths já deram.
+	function R.rebirthPetSlots(rebirths: number): number
+		local n = 0
+		for _, at in config.Rebirth.PetSlotAt or {} do
+			if rebirths >= at then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	-- Ritmo do Coletor Automático (fração do ritmo do jogador): 10% no 3º rebirth,
+	-- +5pp por rebirth depois dele, teto 25%. Antes do 3º, é 0.
+	function R.autoCollectorRate(rebirths: number): number
+		local auto = config.Rebirth.AutoCollector
+		if not auto or rebirths < auto.AtRebirth then
+			return 0
+		end
+		return math.min(auto.Cap, auto.Base + auto.Step * (rebirths - auto.AtRebirth))
+	end
+
+	-- Desbloqueios do rebirth `state.rebirths` (a contagem DEPOIS do rebirth): o que
+	-- realmente melhorou. Pedestal comido pelo teto MaxSlots não aparece, e o Coletor
+	-- Automático aparece como "+5pp" nos rebirths depois do 3º — todo rebirth tem
+	-- alguma coisa nova para mostrar, além dos +50%/+25%.
+	function R.rebirthUnlocks(state: State): { { Id: string, Name: string, Description: string } }
+		local list = {}
+		local before = state.rebirths - 1
+		if R.rebirthPedestals(state.rebirths) > R.rebirthPedestals(before)
+			and R.statueSlots(state) > math.min(config.Statues.MaxSlots,
+				config.Statues.BaseSlots + (if state.passes.Collector then config.Statues.PassSlots else 0)
+					+ R.rebirthPedestals(before)) then
+			table.insert(list, { Id = "Pedestal", Name = "Jardim Maior", Description = "+1 pedestal de estátua" })
+		end
+		if R.rebirthPetSlots(state.rebirths) > R.rebirthPetSlots(before) then
+			table.insert(list, { Id = "PetSlot", Name = "Equipe Maior", Description = "+1 pet equipado" })
+		end
+		local auto = config.Rebirth.AutoCollector
+		if auto then
+			if state.rebirths == auto.AtRebirth then
+				table.insert(list, {
+					Id = "AutoCollector",
+					Name = "Coletor Automático",
+					Description = string.format("coleta sozinho %.0f%% do seu ritmo", auto.Base * 100),
+				})
+			elseif state.rebirths > auto.AtRebirth and R.autoCollectorRate(state.rebirths) > R.autoCollectorRate(before) then
+				table.insert(list, {
+					Id = "AutoCollector",
+					Name = "Coletor Automático",
+					Description = string.format("agora coleta sozinho %.0f%% do seu ritmo", R.autoCollectorRate(state.rebirths) * 100),
+				})
+			end
+		end
+		return list
+	end
+
 	function R.rebirth(state: State): boolean
 		if state.phase < R.rebirthPhase(state.rebirths) then
 			return false
@@ -592,6 +817,8 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		state.carriedValue = 0
 		state.upgrades = {}
 		state.phaseTime = 0
+		state.tutorialPool = false -- rebirth volta para a fase 1 normal, nunca para a de treino
+		state.autoCarry = 0
 		state.pool = newPool(1, state.rebirths)
 		state.rares = {}
 		state.needsRares = true
@@ -613,6 +840,9 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			upgrades = table.clone(state.upgrades),
 			cells = table.clone(state.pool.counts),
 			tutorial = state.tutorial,
+			tutorialPool = state.tutorialPool,
+			starterClaimed = state.starterClaimed,
+			mutations = table.clone(state.pool.mutations),
 			music = state.music,
 			sfx = state.sfx,
 			phaseTime = state.phaseTime,
@@ -656,7 +886,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 					table.insert(state.equipped, key)
 				end
 			end
-			Pets.sanitize(state.pets, state.equipped, config.Pets.MaxEquipped + 2) -- o passe chega depois
+			Pets.sanitize(state.pets, state.equipped, config.Pets.MaxEquipped + 2 + R.rebirthPetSlots(state.rebirths)) -- o passe chega depois; rebirth dá vaga
 		else
 			Pets.equipBest(state.pets, state.equipped, R.petSlots(state))
 		end
@@ -749,9 +979,22 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		-- a grade muda com a fase (28/32/36) e o formato com fase+rebirths: um save antigo cuja
 		-- grade não bate com a atual vira piscina cheia, como já acontecia com dados inválidos.
 		-- Saves das fases 1-3 (grade 28) restauram exatos; o campo `unit` antigo é ignorado.
+		-- A piscina de treino salva volta como piscina de treino (200 itens), não como fase 1
+		-- de 8 mil: o total do save é o da treino. Save antigo (sem o campo) nunca é piscina
+		-- de treino — quem já jogou não volta para ela.
+		state.tutorialPool = data.tutorialPool == true
+		state.starterClaimed = data.starterClaimed == true
+		local poolTotal = if state.tutorialPool and config.Tutorial then config.Tutorial.PoolItems else R.phaseItems(state.phase)
 		state.pool = poolRules.restore(PoolShapes.gridSizeForPhase(state.phase), config.Pool.CellSize,
-			R.phaseItems(state.phase), data.cells, PoolShapes.shapeForPhase(state.phase, state.rebirths),
+			poolTotal, data.cells, PoolShapes.shapeForPhase(state.phase, state.rebirths),
 			state.phase, state.rebirths)
+		if Mutations then
+			local activeSet: { [number]: boolean } = {}
+			for _, cell in state.pool.active do
+				activeSet[cell] = true
+			end
+			state.pool.mutations = Mutations.restore(data.mutations, activeSet, state.pool.counts)
+		end
 		local untouched = state.pool.remaining == state.pool.total
 		state.phaseTime = num(data.phaseTime, if untouched then 0 else UNTIMED, 0)
 		state.bestTime = num(data.bestTime, 0, 0)
