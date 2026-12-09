@@ -135,8 +135,8 @@ end
 
 local function settingsWindow(): () -> ()
 	local C = UI.Colors
-	local window = UI.modal("Settings", "⚙ Som", 420, 240, C.purple)
-	UI.menuButton(6, "⚙", "Som", C.purple, window.toggle)
+	local window = UI.modal("Settings", "Som", 420, 240, C.purple, "gear")
+	UI.menuButton(6, "gear", "Som", C.purple, window.toggle)
 
 	local redraws: { () -> () } = {}
 	local function render()
@@ -145,11 +145,12 @@ local function settingsWindow(): () -> ()
 		end
 	end
 
-	local function row(y: number, key: "music" | "sfx", icon: string, caption: string)
+	local function row(y: number, key: "music" | "sfx", iconKind: string, caption: string)
 		local card = UI.frame(window.body, UDim2.new(1, 0, 0, 66), UDim2.fromOffset(0, y))
-		local name = UI.label(card, UDim2.fromOffset(200, 24), UDim2.fromOffset(12, 6), 17, C.ink, UI.Title)
+		UI.badge(card, 40, UDim2.fromOffset(12, 13), if key == "music" then C.purple else C.aqua, iconKind)
+		local name = UI.label(card, UDim2.fromOffset(200, 24), UDim2.fromOffset(60, 21), 17, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.Text = icon .. "  " .. caption
+		name.Text = caption
 
 		local last = if key == "music" then 5 else 8 -- volume para onde volta ao religar
 		local toggle: TextButton
@@ -183,8 +184,8 @@ local function settingsWindow(): () -> ()
 		end)
 	end
 
-	row(0, "music", "🎵", "Música")
-	row(76, "sfx", "🔊", "Efeitos")
+	row(0, "music", "music", "Música")
+	row(76, "sfx", "sparkle", "Efeitos")
 	render()
 	return render
 end

@@ -48,10 +48,13 @@ function CompetitionController.Start()
 	layout.Padding = UDim.new(0, 2)
 	layout.Parent = panel
 
-	local timer = line(panel, 1, 20, 13, C.ink, UI.Title)
-	local event = line(panel, 2, 20, 14, C.orange, UI.Title)
-	local detail = line(panel, 3, 16, 11, C.muted)
-	local places = { line(panel, 4, 18, 12, C.ink), line(panel, 5, 18, 12, C.ink), line(panel, 6, 18, 12, C.ink) }
+	local title = line(panel, 1, 22, 15, C.ink, UI.Title)
+	title.Text = "★ Competição"
+	local timer = line(panel, 2, 20, 13, C.ink, UI.Title)
+	local event = line(panel, 3, 20, 14, C.orange, UI.Title)
+	local detail = line(panel, 4, 16, 11, C.muted)
+	local places = { line(panel, 5, 18, 12, C.ink), line(panel, 6, 18, 12, C.ink), line(panel, 7, 18, 12, C.ink) }
+	local PLACE_COLORS = { C.gold, Color3.fromRGB(140, 155, 190), C.orange }
 
 	local news = UI.label(gui, UDim2.new(0.7, 0, 0, 26), UDim2.new(0.5, 0, 0, 198), 18, C.white, UI.Title)
 	news.AnchorPoint = Vector2.new(0.5, 0)
@@ -80,8 +83,8 @@ function CompetitionController.Start()
 				local elapsed = os.clock() - phaseStart
 				local medal = Rules.medal(elapsed)
 				timer.Text = if medal
-					then string.format("⏱ %s · %s até %s", CompetitionRules.clock(elapsed), medal.Name, CompetitionRules.clock(medal.Seconds))
-					else "⏱ Sem medalha nesta piscina"
+					then string.format("Tempo %s · %s até %s", CompetitionRules.clock(elapsed), medal.Name, CompetitionRules.clock(medal.Seconds))
+					else "Tempo — sem medalha nesta piscina"
 			end
 			task.wait(0.5)
 		end
@@ -122,6 +125,7 @@ function CompetitionController.Start()
 			local entry = data.top[i]
 			label.Visible = entry ~= nil
 			if entry then
+				label.TextColor3 = PLACE_COLORS[i] or C.ink
 				label.Text = string.format("%dº %s — %d%%", i, entry.name, math.floor(entry.score * 100))
 			end
 		end

@@ -35,18 +35,18 @@ local function buffText(key: string): string
 	local definition = Rules.Statues.definition(id)
 	local value = buffValue(key)
 	if definition.Buff == "Range" then
-		return string.format("🎯 Alcance +%.1f studs", value)
+		return string.format("• Alcance +%.1f studs", value)
 	end
 	local names = {
-		Collector = "🌀 Coleta",
-		Sell = "💰 Vendas",
-		Backpack = "🎒 Mochila",
-		Luck = "🍀 Sorte",
-		Speed = "⚡ Velocidade",
-		Clear = "💎 Bônus ao limpar",
-		Pet = "🐾 Pets",
+		Collector = "Coleta",
+		Sell = "Vendas",
+		Backpack = "Mochila",
+		Luck = "Sorte",
+		Speed = "Velocidade",
+		Clear = "Bônus ao limpar",
+		Pet = "Pets",
 	}
-	return string.format("%s +%d%%", names[definition.Buff] or definition.Buff, math.floor(value * 100 + 0.5))
+	return string.format("• %s +%d%%", names[definition.Buff] or definition.Buff, math.floor(value * 100 + 0.5))
 end
 
 -- Quadro de comemoração ao ganhar ou fundir uma estátua.
@@ -107,6 +107,7 @@ local function inventoryPage(page: Frame): (any) -> ()
 		if not selected then
 			return
 		end
+		UI.flash(place)
 		for slot = 1, state.statueSlots do
 			if (state.pedestals[slot] or "") == "" then
 				Net.FireServer("PlaceStatue", selected, slot)
@@ -118,6 +119,7 @@ local function inventoryPage(page: Frame): (any) -> ()
 	place.TextSize = 15
 	local fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
 		if selected then
+			UI.flash(fuse)
 			Net.FireServer("FuseStatue", selected)
 		end
 	end)
@@ -299,6 +301,7 @@ local function fusePage(page: Frame): (any) -> ()
 				local label = UI.label(frame, UDim2.new(1, -180, 0, 24), UDim2.fromOffset(12, 16), 16, C.ink, UI.Title)
 				label.TextXAlignment = Enum.TextXAlignment.Left
 				local button = UI.button(frame, UDim2.fromOffset(150, 40), UDim2.new(1, -162, 0, 8), C.gold, function()
+					UI.flash(button)
 					Net.FireServer("FuseStatue", key)
 				end)
 				button.Text = "Fundir"
@@ -320,14 +323,15 @@ local function fusePage(page: Frame): (any) -> ()
 end
 
 local function statueWindow()
-	local window = UI.modal("Estátuas", "🗿 Estátuas", 640, 480, C.gold)
-	local notify = UI.menuButton(4, "🗿", "Jardim", C.gold, window.toggle)
+	local window = UI.modal("Estátuas", "Estátuas", 640, 480, C.gold, "statue")
+	local notify = UI.menuButton(4, "statue", "Jardim", C.gold, window.toggle)
 	local body = window.body
 
 	local go = UI.button(body, UDim2.fromOffset(150, 40), UDim2.fromOffset(2, 2), C.green, function()
 		window.close()
 		Net.FireServer("GoGarden")
 	end)
+	UI.attachIcon(go, "statue", 20, C.white, C.green)
 	go.Text = "Ir ao jardim"
 	go.TextSize = 16
 

@@ -18,8 +18,8 @@ type Row = { name: TextLabel, bar: (number, string) -> (), claim: TextButton }
 
 function MissionController.Start()
 	local count = Game.Missions.Active
-	local window = UI.modal("Missions", "🎁 Missões", 500, 76 + 178 + count * 80, C.pink)
-	local notify = UI.menuButton(5, "🎁", "Missões", C.pink, window.toggle)
+	local window = UI.modal("Missions", "Missões", 500, 76 + 178 + count * 80, C.pink, "gift")
+	local notify = UI.menuButton(5, "gift", "Missões", C.pink, window.toggle)
 	local body = window.body
 
 	local daily = UI.frame(body, UDim2.new(1, 0, 0, 164), UDim2.new(), C.card, 16)
@@ -31,28 +31,33 @@ function MissionController.Start()
 		local box = UI.frame(daily, UDim2.new(1 / total, -8, 0, 64), UDim2.new((i - 1) / total, 4, 0, 36), C.panel, 10)
 		days[i] = { frame = box, stroke = UI.stroke(box, C.ink, 2) }
 		UI.label(box, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 4), 12, C.muted).Text = "Dia " .. i
-		UI.label(box, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 22), 18).Text = "💎"
+		UI.icon(box, "gem", 22, C.aqua, C.white, UDim2.new(0.5, 0, 0, 24)).AnchorPoint = Vector2.new(0.5, 0)
 		UI.label(box, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 42), 16, C.ink, UI.Title).Text = tostring(gems)
 	end
 	local claimDaily = UI.button(daily, UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 110), C.green, function()
 		UI.pulse(daily)
+		UI.flash(claimDaily)
 		Net.FireServer("ClaimDaily")
 	end)
+	UI.attachIcon(claimDaily, "gem", 22, C.white, C.green)
 
 	local rows: { Row } = {}
 	for i = 1, count do
 		local row = UI.frame(body, UDim2.new(1, 0, 0, 72), UDim2.fromOffset(0, 178 + (i - 1) * 80), C.card, 14)
 		local name = UI.label(row, UDim2.new(1, -150, 0, 24), UDim2.fromOffset(12, 10), 17, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local bar = UI.bar(row, UDim2.new(1, -156, 0, 22), UDim2.fromOffset(12, 40), C.pink)
+		local bar = UI.bar(row, UDim2.new(1, -156, 0, 22), UDim2.fromOffset(12, 40), C.pink, "check")
 		local claim = UI.button(row, UDim2.fromOffset(118, 46), UDim2.new(1, -128, 0, 13), C.gray, function()
 			UI.pulse(row)
+			UI.flash(claim)
 			Net.FireServer("ClaimMission", i)
 		end)
+		UI.attachIcon(claim, "gem", 20, C.white, C.green)
 		rows[i] = { name = name, bar = bar, claim = claim }
 	end
 
 	local first = true
+	local wasReady = false
 	Net.OnClientEvent("State", function(s: any)
 		local ready = s.dailyReady
 		local day = (math.max(s.dailyDay, 1) - 1) % total + 1
@@ -62,7 +67,11 @@ function MissionController.Start()
 			box.stroke.Thickness = if i == day then 4 else 2
 		end
 		claimDaily.Text = if ready then "PEGAR PRÊMIO DE HOJE" else "Volte amanhã"
-		claimDaily.BackgroundColor3 = if ready then C.green else C.gray
+		UI.setAfford(claimDaily, ready, C.green)
+		if ready and not wasReady then
+			UI.pulse(days[day].frame)
+		end
+		wasReady = ready
 
 		local claimable = ready
 		for i, row in rows do
@@ -72,8 +81,8 @@ function MissionController.Start()
 				local done = mission.progress >= mission.goal
 				row.name.Text = string.format(def.Name, Format.full(mission.goal))
 				row.bar(mission.progress / mission.goal, string.format("%s / %s", Format.full(mission.progress), Format.full(mission.goal)))
-				row.claim.Text = (if done then "Pegar " else "") .. "💎 " .. def.Gems
-				row.claim.BackgroundColor3 = if done then C.green else C.gray
+				row.claim.Text = (if done then "Pegar " else "") .. tostring(def.Gems)
+				UI.setAfford(row.claim, done, C.green)
 				claimable = claimable or done
 			end
 		end

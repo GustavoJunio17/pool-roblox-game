@@ -70,6 +70,24 @@ return function(test: (string, () -> ()) -> ())
 		assert(PoolRules.nearestDistance(pool, cx, cz, 5) ~= nil)
 	end)
 
+	test("vacuumNear: 0 com mochila cheia, mesmo em cima das bolinhas", function()
+		local pool = PoolRules.new(8, 1, 64) -- Quadrada 8x8, 1 item por célula
+		local x, z = PoolRules.cellCenter(pool, 1)
+		assert(PoolRules.vacuumNear(pool, x, z, 5, 0) == 0, "cheia tem que silenciar")
+		assert(PoolRules.vacuumNear(pool, x, z, 5, -3) == 0, "espaço negativo também")
+		-- com espaço, em cima das bolinhas é 1: o som por proximidade continua
+		assert(PoolRules.vacuumNear(pool, x, z, 5, 1) == 1)
+	end)
+
+	test("vacuumNear: cai com a distância e some fora do alcance ou sem bolinhas", function()
+		local pool = PoolRules.new(8, 1, 64)
+		local near = PoolRules.vacuumNear(pool, 0, 0, 5, 10)
+		assert(near > 0 and near < 1, "meio do caminho: " .. near)
+		assert(PoolRules.vacuumNear(pool, 100, 100, 10, 10) == 0)
+		local empty = PoolRules.new(8, 1, 0)
+		assert(PoolRules.vacuumNear(empty, 0, 0, 100, 10) == 0)
+	end)
+
 	test("células da borda estão dentro da piscina", function()
 		local pool = PoolRules.new(16, 3, 256)
 		for i = 1, 256 do

@@ -51,16 +51,16 @@ local function box(x: number, y: number, z: number, material: Enum.Material?, gl
 	end
 end
 
--- BOLINHAS: brilho de plástico, emenda do molde e, às vezes, uma faixa branca
+-- BOLINHAS: plástico liso, sem detalhe nenhum. Os detalhes antigos liam como textura
+-- bugada na captura da fase 1: 1 em cada 7 bolinhas do topo ganhava uma faixa BRANCA
+-- (disco de 0.24d em volta do equador, igual a listra de bola de praia), TODA bolinha do
+-- topo ganhava um ponto quase branco colado em cima (a "mancha" branca) e a emenda do
+-- molde (disco fino escuro) aparecia como linha clara sob o sol. Não era decal nem
+-- textura: eram peças brancas filhas da bolinha. O brilho fica só no Reflectance 0.08
+-- do material — um reflexo suave, que não deixa marca fixa na bolinha.
 local plastic: Kind = {
 	make = ball(1, Smooth, 0.08),
-	detail = function(item, up, d, rng)
-		local striped = rng:NextInteger(1, 7) == 1
-		Shapes.disc(item, d * 1.012, d * (if striped then 0.24 else 0.05), up * CFrame.Angles(0.35, 0, 0.2),
-			if striped then WHITE else item.Color:Lerp(BLACK, 0.22))
-		local spot = Vector3.new(-0.25, 0.42, -0.2).Unit * d * 0.43
-		Shapes.ball(item, d * 0.2, up * CFrame.new(spot), item.Color:Lerp(WHITE, 0.75))
-	end,
+	detail = function() end,
 }
 
 -- DOCES

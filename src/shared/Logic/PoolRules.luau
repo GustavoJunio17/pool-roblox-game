@@ -100,9 +100,9 @@ function PoolRules.contains(pool: Pool, x: number, z: number): boolean
 end
 
 -- Distância (em studs) até a célula ATIVA mais próxima com itens, ou nil se não houver
--- nenhuma dentro de `maxRadius`. Mede até o centro da célula e ignora inativas e vazias:
--- é o que o servidor usa para ligar o som do sugador quando o jogador CHEGA PERTO das
--- bolinhas, antes de sugar a primeira.
+-- nenhuma dentro de `maxRadius`. Mede até o centro da célula e ignora inativas e vazias.
+-- É a base de `vacuumNear` abaixo: o servidor liga o som do sugador quando o jogador
+-- CHEGA PERTO das bolinhas, antes de sugar a primeira.
 function PoolRules.nearestDistance(pool: Pool, x: number, z: number, maxRadius: number): number?
 	local best: number? = nil
 	local limit = maxRadius * maxRadius
@@ -116,6 +116,22 @@ function PoolRules.nearestDistance(pool: Pool, x: number, z: number, maxRadius: 
 		end
 	end
 	return best
+end
+
+-- Proximidade do sugador (0..1) para o som: 1 em cima das bolinhas, 0 na borda do alcance
+-- de coleta + margem. Com a mochila cheia não há o que sugar, então é 0 mesmo em cima
+-- das bolinhas: sem isso o loop do aspirador ficava ligado (até 40% do volume) parado
+-- sobre a piscina cheia. Quando vende e abre espaço, volta a subir sozinho no próximo
+-- tick do servidor — o cliente só faz o fade para o valor que chega aqui.
+function PoolRules.vacuumNear(pool: Pool, x: number, z: number, reach: number, freeSpace: number): number
+	if freeSpace <= 0 then
+		return 0
+	end
+	local nearest = PoolRules.nearestDistance(pool, x, z, reach)
+	if nearest == nil then
+		return 0
+	end
+	return math.clamp(1 - nearest / reach, 0, 1)
 end
 
 -- Quantas camadas por coluna de distância tem a cratera que o sugador abre.

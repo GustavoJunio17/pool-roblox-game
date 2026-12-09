@@ -15,8 +15,9 @@ local UI = require(script.Parent.Parent.Lib.UI)
 local ShopController = {}
 
 local C = UI.Colors
-local PASS_ICONS: { [string]: string } = { Backpack = "🎒", Sell = "💰", PetSlot = "🐾", Turbo = "🌀", Vip = "👑", Collector = "🗿" }
-local PRODUCT_ICONS: { [string]: string } = { CoinsSmall = "💰", CoinsBig = "🧰", CoinsHuge = "🏦", Party = "🎉", PetWhale = "🐳", PetDragon = "🐲", StatueLegendaryCollector = "🗿" }
+-- Ícones desenhados (UI.icon) no lugar dos emojis antigos.
+local PASS_ICONS: { [string]: string } = { Backpack = "bag", Sell = "coin", PetSlot = "paw", Turbo = "swirl", Vip = "crown", Collector = "statue" }
+local PRODUCT_ICONS: { [string]: string } = { CoinsSmall = "coin", CoinsBig = "chest", CoinsHuge = "chest", Party = "gift", PetWhale = "droplet", PetDragon = "star", StatueLegendaryCollector = "statue" }
 local BOOST_TINTS: { [string]: Color3 } = { Coins = C.gold, Turbo = C.aqua, Bag = C.orange, Luck = C.green }
 
 local function rgb(c: { number }): Color3
@@ -33,7 +34,8 @@ local function boostsPage(page: Frame)
 		local badge = UI.frame(card, UDim2.fromOffset(60, 60), UDim2.fromOffset(10, 10), BOOST_TINTS[boost.Id], 16)
 		UI.shade(badge)
 		UI.stroke(badge, C.ink, 2)
-		UI.label(badge, UDim2.fromScale(1, 1), UDim2.new(), 34).Text = boost.Icon
+		UI.icon(badge, UI.iconForEmoji(boost.Icon), 44, C.white, BOOST_TINTS[boost.Id], UDim2.fromScale(0.5, 0.5)).AnchorPoint =
+			Vector2.new(0.5, 0.5)
 		local name = UI.label(card, UDim2.new(1, -84, 0, 22), UDim2.fromOffset(78, 12), 17, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = boost.Name
@@ -44,9 +46,11 @@ local function boostsPage(page: Frame)
 		timers[boost.Id] = UI.label(card, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 76), 14, C.purple, UI.Title)
 		local buy = UI.button(card, UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -48), C.green, function()
 			UI.pulse(card)
+			UI.flash(buy)
 			Net.FireServer("BuyBoost", boost.Id)
 		end)
-		buy.Text = "💎 " .. boost.Gems
+		UI.attachIcon(buy, "gem", 20, C.white, C.green)
+		buy.Text = tostring(boost.Gems)
 		buttons[boost.Id] = buy
 	end
 	-- o servidor só manda o estado quando algo muda: a contagem corre aqui
@@ -68,13 +72,13 @@ local function boostsPage(page: Frame)
 		active, received = s.boosts, os.clock()
 		countdown()
 		for _, boost in Game.Boosts do
-			buttons[boost.Id].BackgroundColor3 = if s.gems >= boost.Gems then C.green else C.gray
+			UI.setAfford(buttons[boost.Id], s.gems >= boost.Gems, C.green)
 		end
 	end)
 end
 
 -- Seção de visuais de um tipo ("Skin" ou "Trail") dentro da página de Visuais.
-local function cosmeticsSection(list: Instance, slot: string, title: string, buttons: { [string]: TextButton })
+local function cosmeticsSection(list: Instance, slot: string, title: string, buttons: { [string]: TextButton }, icons: { [string]: { crown: Frame, gem: Frame } })
 	local header = UI.label(list, UDim2.new(1, 0, 0, 24), UDim2.new(), 18, C.ink, UI.Title)
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	header.Text = title
@@ -111,6 +115,11 @@ local function cosmeticsSection(list: Instance, slot: string, title: string, but
 		end)
 		button.TextSize = 16
 		buttons[item.Id] = button
+		local crown = UI.attachIcon(button, "crown", 20, C.white, C.gold)
+		crown.Visible = false
+		local gem = UI.attachIcon(button, "gem", 20, C.white, C.green)
+		gem.Visible = false
+		icons[item.Id] = { crown = crown, gem = gem }
 	end
 end
 
@@ -118,30 +127,42 @@ end
 local function visualsPage(page: Frame)
 	local list = UI.scroll(page, UDim2.fromScale(1, 1), UDim2.new())
 	local buttons: { [string]: TextButton } = {}
-	cosmeticsSection(list, "Skin", "Sugador", buttons)
-	cosmeticsSection(list, "Trail", "Rastros", buttons)
+	local icons: { [string]: { crown: Frame, gem: Frame } } = {}
+	cosmeticsSection(list, "Skin", "Sugador", buttons, icons)
+	cosmeticsSection(list, "Trail", "Rastros", buttons, icons)
 	Net.OnClientEvent("State", function(s: any)
 		for _, item in Game.Cosmetics do
 			local button = buttons[item.Id]
 			if not button then
 				continue
 			end
+			local pair = icons[item.Id]
 			local free = item.Coins == 0 and item.Gems == 0
 			if item.Pass and not s.passes[item.Pass] then
-				button.Text = "👑 VIP"
+				button.Text = "VIP"
+				pair.crown.Visible = true
+				pair.gem.Visible = false
 				button.BackgroundColor3 = C.gold
 			elseif s.skin == item.Id or s.trail == item.Id then
 				button.Text = "✓ Em uso"
+				pair.crown.Visible = false
+				pair.gem.Visible = false
 				button.BackgroundColor3 = C.aqua
 			elseif free or s.owned[item.Id] then
 				button.Text = "Usar"
+				pair.crown.Visible = false
+				pair.gem.Visible = false
 				button.BackgroundColor3 = C.blue
 			elseif item.Gems > 0 then
-				button.Text = "💎 " .. item.Gems
-				button.BackgroundColor3 = if s.gems >= item.Gems then C.green else C.gray
+				button.Text = tostring(item.Gems)
+				pair.crown.Visible = false
+				pair.gem.Visible = true
+				UI.setAfford(button, s.gems >= item.Gems, C.green)
 			else
 				button.Text = "$ " .. Format.compact(item.Coins)
-				button.BackgroundColor3 = if s.coins >= item.Coins then C.green else C.gray
+				pair.crown.Visible = false
+				pair.gem.Visible = false
+				UI.setAfford(button, s.coins >= item.Coins, C.green)
 			end
 		end
 	end)
@@ -154,7 +175,7 @@ local function robuxRow(list: Instance, order: number, icon: string, tint: Color
 	local badge = UI.frame(row, UDim2.fromOffset(56, 56), UDim2.fromOffset(10, 10), tint, 14)
 	UI.shade(badge)
 	UI.stroke(badge, C.ink, 2)
-	UI.label(badge, UDim2.fromScale(1, 1), UDim2.new(), 30).Text = icon
+	UI.icon(badge, icon, 40, C.white, tint, UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
 	local name = UI.label(row, UDim2.new(1, -212, 0, 24), UDim2.fromOffset(78, 10), 19, C.ink, UI.Title)
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	name.Text = title
@@ -205,7 +226,7 @@ local function passesPage(page: Frame)
 	end
 
 	for i, pass in Game.Shop.Passes do
-		buttons[pass.Id] = robuxRow(list, i, PASS_ICONS[pass.Id] or "★", C.gold, pass.Name, pass.Description, function()
+		buttons[pass.Id] = robuxRow(list, i, PASS_ICONS[pass.Id] or "star", C.gold, pass.Name, pass.Description, function()
 			if pass.GamePassId > 0 and not owned[pass.Id] then
 				MarketplaceService:PromptGamePassPurchase(player, pass.GamePassId)
 			end
@@ -234,7 +255,7 @@ local function productsPage(page: Frame)
 	local coins: { [string]: TextLabel } = {}
 	for i, product in Game.Shop.Products do
 		local item = product :: any
-		local button, description = robuxRow(list, i, PRODUCT_ICONS[item.Id] or "★", C.green, item.Name, item.Description, function()
+		local button, description = robuxRow(list, i, PRODUCT_ICONS[item.Id] or "star", C.green, item.Name, item.Description, function()
 			if item.ProductId > 0 then
 				MarketplaceService:PromptProductPurchase(player, item.ProductId)
 			end
@@ -265,8 +286,8 @@ local function productsPage(page: Frame)
 end
 
 function ShopController.Start()
-	local window = UI.modal("Shop", "🛒 Loja", 580, 430, C.orange)
-	UI.menuButton(3, "🛒", "Loja", C.orange, window.toggle)
+	local window = UI.modal("Shop", "Loja", 580, 430, C.orange, "cart")
+	UI.menuButton(3, "cart", "Loja", C.orange, window.toggle)
 	local pages = UI.tabs(window.body, { "Passes", "Produtos", "Impulsos", "Visuais" }, C.orange)
 	passesPage(pages[1])
 	productsPage(pages[2])

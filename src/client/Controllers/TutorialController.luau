@@ -27,11 +27,16 @@ function TutorialController.Start()
 	limit.Parent = banner
 	banner.BackgroundColor3 = Color3.fromRGB(255, 244, 190)
 
-	local label = UI.label(banner, UDim2.new(1, -108, 1, -12), UDim2.fromOffset(14, 6), 18, UI.Colors.ink, UI.Title)
+	local label = UI.label(banner, UDim2.new(1, -146, 1, -12), UDim2.fromOffset(52, 6), 18, UI.Colors.ink, UI.Title)
 	label.TextScaled = true
 	local textLimit = Instance.new("UITextSizeConstraint")
 	textLimit.MaxTextSize = 19
 	textLimit.Parent = label
+
+	-- número do passo, para o jogador saber onde está no tutorial
+	local stepBadge = UI.frame(banner, UDim2.fromOffset(30, 30), UDim2.fromOffset(8, 11), UI.Colors.aqua, 15)
+	UI.stroke(stepBadge, UI.Colors.ink, 2)
+	local stepNumber = UI.outlined(stepBadge, UDim2.fromScale(1, 1), UDim2.new(), 18)
 
 	local skip = UI.button(banner, UDim2.fromOffset(76, 34), UDim2.new(1, -8, 0.5, 0), UI.Colors.gray, function()
 		Net.FireServer("SkipTutorial")
@@ -66,6 +71,7 @@ function TutorialController.Start()
 	local plotIndex: number? = nil
 	local step = Tutorial.DONE
 	local full = false
+	local lastStep = -1
 
 	Net.OnClientEvent("PoolFull", function(data: any)
 		plotIndex = data.plot
@@ -80,9 +86,17 @@ function TutorialController.Start()
 			banner.Visible = true
 			skip.Visible = true
 			label.Text = Tutorial.Texts[step]
+			stepNumber.Text = tostring(step)
+			if step ~= lastStep then
+				lastStep = step
+				-- entra deslizando de baixo, para o olho notar que o passo mudou
+				banner.Position = UDim2.new(0.5, 0, 1, -40)
+				UI.tween(banner, 0.3, { Position = UDim2.new(0.5, 0, 1, -90) }, Enum.EasingStyle.Back)
+			end
 		elseif bought then
 			skip.Visible = false
 			label.Text = "Muito bem! Limpe a piscina inteira para passar de fase"
+			stepNumber.Text = "✓"
 			task.delay(6, function()
 				banner.Visible = false
 			end)

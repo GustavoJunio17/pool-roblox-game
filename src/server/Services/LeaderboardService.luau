@@ -35,7 +35,7 @@ local boards: { Board } = {
 	{
 		store = "PoolTop_Collected_v1",
 		title = "MAIS COLETADOS",
-		icon = "🏆",
+		icon = "★",
 		color = Color3.fromRGB(45, 190, 230),
 		ascending = false,
 		value = function(s)
@@ -47,7 +47,7 @@ local boards: { Board } = {
 	{
 		store = "PoolTop_Rebirths_v1",
 		title = "MAIS REBIRTHS",
-		icon = "🔄",
+		icon = "✦",
 		color = Color3.fromRGB(175, 95, 240),
 		ascending = false,
 		value = function(s)

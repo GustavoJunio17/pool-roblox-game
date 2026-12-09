@@ -271,7 +271,7 @@ function EffectsController.Start()
 		elseif kind == "Fused" then
 			EffectsController.burstFuse()
 		elseif kind == "PetLevel" then
-			floating("PET SUBIU DE NÍVEL! ⭐", Color3.fromRGB(255, 150, 220))
+			floating("PET SUBIU DE NÍVEL!", Color3.fromRGB(255, 150, 220))
 			burst(Color3.fromRGB(255, 150, 220), 60, 24)
 		elseif kind == "MissionDone" then
 			floating("MISSÃO CONCLUÍDA!", Color3.fromRGB(90, 220, 255))
@@ -286,7 +286,7 @@ function EffectsController.Start()
 				EffectsController.burstMedal()
 			end
 		elseif kind == "Daily" or kind == "Mission" then
-			floating("+" .. amount .. " 💎", Color3.fromRGB(90, 220, 255))
+			floating("+" .. amount .. " GEMAS", Color3.fromRGB(90, 220, 255))
 			burst(Color3.fromRGB(90, 220, 255), 50, 24)
 			task.delay(0.3, burst, Color3.fromRGB(90, 220, 255), 40, 20)
 		elseif kind == "Sold" then

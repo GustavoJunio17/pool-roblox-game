@@ -134,12 +134,12 @@ local function bonusText(key: string, power: number): string
 			table.insert(lines, string.format(format, math.floor(value * power + 0.5)))
 		end
 	end
-	add(definition.Helper * 100, "🌀 Coleta sozinho +%d%%")
-	add(definition.Value * 100, "💰 Vendas +%d%%")
+	add(definition.Helper * 100, "• Coleta sozinho +%d%%")
+	add(definition.Value * 100, "• Vendas +%d%%")
 	if definition.Range > 0 then
-		table.insert(lines, string.format("🎯 Alcance +%.1f", definition.Range * power))
+		table.insert(lines, string.format("• Alcance +%.1f", definition.Range * power))
 	end
-	add(definition.Luck * 100, "🍀 Sorte +%d%%")
+	add(definition.Luck * 100, "• Sorte +%d%%")
 	return table.concat(lines, "\n")
 end
 
@@ -222,11 +222,13 @@ local function collectionPage(page: Frame): (any) -> ()
 	takeOff.TextSize = 26
 	equip.Activated:Connect(function()
 		if selected then
+			UI.flash(equip)
 			Net.FireServer("EquipPet", selected, true)
 		end
 	end)
 	local fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
 		if selected then
+			UI.flash(fuse)
 			Net.FireServer("FusePet", selected)
 		end
 	end)
@@ -369,9 +371,12 @@ local function eggsPage(page: Frame): (any) -> ()
 			chance.Text = option.Chance .. "%"
 		end
 		local buy = UI.button(card, UDim2.new(1, -20, 0, 46), UDim2.new(0, 10, 1, -56), C.green, function()
+			UI.pulse(card)
+			UI.flash(buy)
 			Net.FireServer("HatchEgg", egg.Id)
 		end)
-		buy.Text = "Abrir  💎 " .. egg.Gems
+		UI.attachIcon(buy, "gem", 20, C.white, C.green)
+		buy.Text = "Abrir  " .. egg.Gems
 		buttons[egg.Id] = buy
 	end
 	return function(s: any)
@@ -382,8 +387,8 @@ local function eggsPage(page: Frame): (any) -> ()
 end
 
 local function petWindow()
-	local window = UI.modal("Pets", "🐾 Pets", 640, 480, C.purple)
-	local notify = UI.menuButton(2, "🐾", "Pets", C.purple, window.toggle)
+	local window = UI.modal("Pets", "Pets", 640, 480, C.purple, "paw")
+	local notify = UI.menuButton(2, "paw", "Pets", C.purple, window.toggle)
 	local pages = UI.tabs(window.body, { "Meus pets", "Ovos" }, C.purple)
 	local renderCollection = collectionPage(pages[1])
 	local renderEggs = eggsPage(pages[2])
