@@ -19,6 +19,7 @@ local Logger = require(ReplicatedStorage.Shared.Util.Logger)
 local Net = require(ReplicatedStorage.Shared.Net)
 local GameService = require(script.Parent.GameService)
 local PlotService = require(script.Parent.PlotService)
+local SeasonPassService = require(script.Parent.SeasonPassService)
 local TestMode = require(script.Parent.Parent.Lib.TestMode)
 
 local log = Logger.new("DataService")
@@ -80,6 +81,7 @@ local function saveProfile(player: Player, release: boolean): boolean
 	-- é ele que faz quem volta entrar direto no lote dele, sem escolher de novo.
 	local data = Rules.serialize(state)
 	data.plot = PlotService.IndexOf(player)
+	data.pass = SeasonPassService.Serialize(player)
 	local status = manager:save(keyOf(player), data, release)
 	if status == "lost" then
 		persistent[player] = nil
@@ -125,6 +127,7 @@ local function onAdded(player: Player)
 		local savedPlot = SpawnRules.savedPlot(data, Game.Server.Plots)
 		local restored = savedPlot ~= nil and PlotService.TryClaim(player, savedPlot)
 		GameService.Attach(player, Rules.deserialize(data), true)
+		SeasonPassService.Attach(player, if type(data) == "table" then data.pass else nil)
 		if not restored then
 			Net.FireClient("OpenPlotChoice", player, PlotService.PlotStates())
 		end
@@ -144,6 +147,7 @@ local function onRemoving(player: Player)
 	end
 	persistent[player] = nil
 	GameService.Detach(player)
+	SeasonPassService.Detach(player)
 	leaving[player] = nil
 end
 

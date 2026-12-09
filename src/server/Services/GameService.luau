@@ -10,6 +10,8 @@ local Layout = require(ReplicatedStorage.Shared.Logic.Layout)
 local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
 local GameRules = require(ReplicatedStorage.Shared.Logic.GameRules)
 local PoolRules = require(ReplicatedStorage.Shared.Logic.PoolRules)
+local PoolShapes = require(ReplicatedStorage.Shared.Logic.PoolShapes)
+local TradeRules = require(ReplicatedStorage.Shared.Logic.TradeRules)
 local Tutorial = require(ReplicatedStorage.Shared.Logic.Tutorial)
 local Net = require(ReplicatedStorage.Shared.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
@@ -22,6 +24,12 @@ local TestMode = require(script.Parent.Parent.Lib.TestMode)
 local Backpack = require(script.Parent.Parent.Lib.BackpackModel)
 
 local GameService = {}
+
+-- Passe da Temporada (v0.19.0): carregado no Init, não no topo — o
+-- SeasonPassService requer o GameService, e o ciclo no topo travaria a carga.
+-- O IndexRules vive no Rules (Rules.Index), uma instância só para o servidor.
+local SeasonPassService: any = nil
+local Index = Rules.Index
 
 local states: { [Player]: GameRules.State } = {}
 local rareTimers: { [Player]: number } = {}
@@ -84,6 +92,7 @@ local function sendState(player: Player, state: GameRules.State)
 		pets = state.pets,
 		equipped = state.equipped,
 		slots = Rules.petSlots(state),
+		index = state.index,
 		boosts = state.boosts,
 		owned = state.owned,
 		skin = state.skin,
@@ -260,6 +269,15 @@ function GameService.Get(player: Player): GameRules.State?
 	return states[player]
 end
 
+-- Refresh público (v0.19.0): o SeasonPassService chama depois de entregar uma
+-- recompensa, para as gemas/pets do HUD atualizarem na hora.
+function GameService.Refresh(player: Player)
+	local state = states[player]
+	if state then
+		refresh(player, state)
+	end
+end
+
 function GameService.All(): { [Player]: GameRules.State }
 	return states
 end
@@ -303,6 +321,10 @@ function GameService.Attach(player: Player, state: GameRules.State, saves: boole
 	saving[player] = saves == true
 	states[player] = state
 	state.passes = passesOf(player)
+	-- Índice de coleção (v0.19.0): o tema da fase atual já foi visto.
+	if Index and state.index then
+		Index.markTheme(state.index, Rules.theme(state.phase).Name)
+	end
 	player.CharacterAdded:Connect(function(character: Model)
 		character:WaitForChild("Humanoid")
 		task.wait() -- deixa os scripts padrão do personagem rodarem antes
@@ -407,10 +429,23 @@ local function step(player: Player, state: GameRules.State, dt: number)
 			vacuumNear = PoolRules.vacuumNear(state.pool, lx, lz, Rules.stat(state, "Range") + 6, Rules.freeSpace(state))
 		end
 		local boost = CompetitionService.CollectMultiplier()
-		local taken, changed, top = Rules.collect(state, position.X - plot.x, position.Z - plot.z, dt * boost)
+		local taken, changed, top, mutated = Rules.collect(state, position.X - plot.x, position.Z - plot.z, dt * boost)
 		sucking = taken > 0
 		if taken > 0 then
 			CompetitionService.AddCollected(player, taken, Rules.rate(state))
+			-- Passe da Temporada (v0.19.0): XP por item coletado.
+			if SeasonPassService then
+				SeasonPassService.AddCollected(player, taken)
+			end
+			-- Amostras de troca (v0.19.0): só a coleta manual dá amostra — pet
+			-- ajudante e Coletor Automático não.
+			if mutated then
+				TradeRules.grantSamples(state.samples, mutated, random)
+			end
+			-- Índice de coleção (v0.19.0): coletar da célula mutada descobre a variante.
+			if top and Index and state.index then
+				Index.markVariant(state.index, top.variant)
+			end
 			changedState = true
 			state.tutorial = Tutorial.advance(state.tutorial, "collected")
 			if Rules.freeSpace(state) == 0 then
@@ -448,9 +483,14 @@ local function step(player: Player, state: GameRules.State, dt: number)
 				changedState = true
 				state.tutorial = Tutorial.advance(state.tutorial, "sold")
 				Net.FireClient("Notice", player, "Sold", gained)
-				-- Ovo grátis da primeira venda (v0.18.0): garantido, sem gemas, uma vez só
-				local starter = Rules.grantStarterPet(state, random())
+				-- Ovo grátis da primeira venda (v0.18.0): garantido, sem gemas, uma vez só.
+				-- O segundo sorteio é o do Brilhante (v0.19.0): ~1% ao chocar.
+				local starter = Rules.grantStarterPet(state, random(), random())
 				if starter then
+					if Index and state.index then
+						local id, tier, shiny = Rules.Pets.parse(starter)
+						Index.markPet(state.index, id, tier, shiny)
+					end
 					Net.FireClient("Notice", player, "StarterPet", starter)
 				end
 			end
@@ -480,6 +520,17 @@ local function step(player: Player, state: GameRules.State, dt: number)
 			-- ou competição — só o aviso de que agora é a piscina de verdade
 			Net.FireClient("Notice", player, "TutorialDone", clear.bonus)
 		else
+			-- Passe da Temporada (v0.19.0): XP ao limpar uma fase (a treino não conta).
+			if SeasonPassService then
+				SeasonPassService.OnClear(player, clear.tutorial)
+			end
+			-- Índice de coleção (v0.19.0): limpar descobre o formato e dá o selo do
+			-- tema; entrar na fase nova marca o tema como visto.
+			if Index and state.index then
+				Index.markFormat(state.index, PoolShapes.shapeForPhase(clear.phase, state.rebirths))
+				Index.markTheme(state.index, Rules.theme(clear.phase).Name, true)
+				Index.markTheme(state.index, Rules.theme(state.phase).Name)
+			end
 			if clear.statue then
 				-- o Hud mostra o aviso, o AudioController toca "StatueDrop" e o
 				-- EffectsController faz o burst com a cor da raridade
@@ -524,6 +575,9 @@ end
 
 function GameService.Init()
 	CompetitionService.SetRacePayer(payRace)
+	-- Passe da Temporada (v0.19.0): carregado aqui (ver o comentário no topo) —
+	-- o SeasonPassService requer o GameService, então o require no topo travaria.
+	SeasonPassService = require(script.Parent.SeasonPassService)
 	-- Quando um evento começa (v0.18.0), ele aplica mutações Festiva nas piscinas de
 	-- todo mundo — é o "clima" que deixa as bolinhas mais valiosas por um tempo.
 	CompetitionService.SetEventStartListener(function(_definition: any)
@@ -567,6 +621,10 @@ function GameService.Init()
 			PlotService.TeleportHome(player)
 			sendPool(player, state)
 			refresh(player, state)
+			-- Passe da Temporada (v0.19.0): o rebirth zera o progresso de coleta por piscina.
+			if SeasonPassService then
+				SeasonPassService.OnPoolReset(player)
+			end
 			Net.FireClient("Notice", player, "Rebirth", { count = state.rebirths, unlocks = Rules.rebirthUnlocks(state) })
 		end
 	end)
@@ -636,6 +694,11 @@ function GameService.Init()
 		end
 		if Rules.Social.giftPet(Rules.Pets, state.pets, state.equipped, targetState.pets, key) then
 			giftCooldowns[player] = now
+			-- Índice de coleção (v0.19.0): quem recebe descobre o pet.
+			if Index and targetState.index then
+				local id, tier, shiny = Rules.Pets.parse(key)
+				Index.markPet(targetState.index, id, tier, shiny)
+			end
 			refresh(player, state)
 			refresh(target, targetState)
 			Net.FireClient("Notice", player, "GiftSent", key)
@@ -709,9 +772,14 @@ function GameService.Init()
 		if not egg then
 			return nil
 		end
-		local key = Rules.hatch(state, egg.Id, random())
+		-- O segundo sorteio é o do Brilhante (v0.19.0): ~1% ao chocar.
+		local key = Rules.hatch(state, egg.Id, random(), random())
 		if not key then
 			return "NoGems"
+		end
+		if Index and state.index then
+			local id, tier, shiny = Rules.Pets.parse(key)
+			Index.markPet(state.index, id, tier, shiny)
 		end
 		local id = Rules.Pets.parse(key)
 		return "Hatched", { id = id, rarity = Rules.Pets.definition(id).Rarity }
@@ -738,6 +806,11 @@ function GameService.Init()
 		local result = if key then Rules.Pets.fuse(state.pets, state.equipped, key, Rules.petSlots(state)) else nil
 		if not result then
 			return nil
+		end
+		-- Índice de coleção (v0.19.0): a fusão descobre o grau novo.
+		if Index and state.index then
+			local id, tier, shiny = Rules.Pets.parse(result)
+			Index.markPet(state.index, id, tier, shiny)
 		end
 		local id, tier = Rules.Pets.parse(result)
 		return "Fused", { id = id, tier = tier }
@@ -808,6 +881,10 @@ function GameService.Init()
 	action("ClaimMission", function(_player, state, raw: any)
 		local index = Validate.integer(raw, 1, Game.Missions.Active)
 		local gems = if index then Rules.Meta.claimMission(state, index) else 0
+		-- Passe da Temporada (v0.19.0): XP ao cumprir uma missão.
+		if gems > 0 and SeasonPassService then
+			SeasonPassService.OnMission(_player)
+		end
 		return if gems > 0 then "Mission" else nil, gems
 	end)
 
