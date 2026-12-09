@@ -484,3 +484,37 @@
 
   (Renumerada de D-064 para D-065 no rebase sobre a v0.20.0, que já usava D-064
   para os formatos orgânicos.)
+
+- **D-066** (v0.21.1) Mapa sumido: a v0.21.0 travava o boot do servidor. Causa
+  raiz, confirmada pelo Output do Studio: `Infinite yield possible on
+  'ReplicatedStorage.RemoteEvents:WaitForChild("BuyDecoration")'`, com stack
+  `Net.Get` (Net:56) <- `Net.OnServerEvent` (Net:62) <- `GameService.Init`
+  (o `action("BuyDecoration", ...)`). A v0.21.0 criou a ação de comprar enfeite
+  no `GameService` e o cliente a dispara na aba Decoração da loja, mas ninguém
+  adicionou `"BuyDecoration"` à lista `ClientToServer` em
+  `src/shared/Net/Remotes.luau`. Como o `Net.Init()` só cria RemoteEvents para
+  os nomes listados, o `WaitForChild` esperava para sempre dentro do
+  `GameService.Init` — que roda de forma síncrona no loop de `Init` do
+  Bootstrap — e como GameService vem antes de PlotService em ordem alfabética,
+  o `PlotService.Init` nunca rodava: chão, praça e lotes nunca eram construídos
+  e o jogo abria só com o céu e o HUD carregado.
+
+  Fix em duas partes. Primeiro, `"BuyDecoration"` entra na lista
+  `ClientToServer` (auditoria por grep em todo `src/`: era o único nome usado
+  e não declarado — todos os outros `action(`, `OnServerEvent(`, `FireServer(`,
+  `FireClient(`, `FireAll(` e as constantes `REMOTE_*` já estavam na lista).
+  Segundo, o `Net.Get` foi endurecido: no servidor, depois do `Net.Init()`
+  todos os remotes declarados existem, então em vez de `WaitForChild` ele usa
+  `FindFirstChild` e dá `error("RemoteEvent não declarado: <nome>")` — um
+  esquecimento igual no futuro vira um erro visível no Output (e o Bootstrap
+  registra e segue para os outros serviços) em vez de travar o boot em
+  silêncio e sumir com o mapa. No cliente, `WaitForChild` continua, porque a
+  pasta chega por replicação e pode ainda não existir.
+
+  **Regra nova: toda ação nova precisa entrar em `Remotes.luau`.** Para a regra
+  não depender de memória, a suíte `tests/suites/Remotes.luau` carrega a lista
+  declarada e afirma que todo nome usado no código está nela (listas literais
+  dos nomes usados, auditadas por grep — o harness puro não lê arquivos-fonte)
+  e que as listas não têm nome sem uso. O teste falha no código da v0.21.0
+  (falta o `BuyDecoration`) e passa com o fix. Testes: 239 puros, 0 falhas
+  (3 novos).
