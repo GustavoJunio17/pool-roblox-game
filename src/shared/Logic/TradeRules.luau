@@ -119,7 +119,7 @@ function TradeRules.new(config: any): any
 	-- sendo prova de que o jogador estava lá sugando a célula mutada. Retorna o que
 	-- foi concedido, { [variante] = n }; o que passa do teto se perde.
 	function T.grantSamples(samples: { [string]: number }, mutated: { [string]: number }, rng: (() -> number)?): { [string]: number }
-		local random = rng or math.random
+		local random: () -> number = rng or math.random
 		local granted: { [string]: number } = {}
 		for variant, count in mutated do
 			if Mutations.variant(variant) and count > 0 then
@@ -434,7 +434,7 @@ function TradeRules.new(config: any): any
 		if #offer >= D.MaxOfferLines then
 			return false
 		end
-		table.insert(offer, { kind = line.kind, key = line.key, n = line.n })
+		table.insert(offer, { kind = line.kind :: string, key = line.key, n = line.n })
 		session.confirmA = false
 		session.confirmB = false
 		session.updatedAt = now

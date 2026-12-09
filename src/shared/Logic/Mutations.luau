@@ -59,7 +59,7 @@ function Mutations.new(config: any): any
 	-- config (Dourada 1% e, se ela falhar, Arco-íris 0,2%). `random` em [0, 1); sem
 	-- ele, math.random. Retorna { [célula] = variante }.
 	function M.roll(active: { number }, random: (() -> number)?): { [number]: string }
-		local roll = random or math.random
+		local roll: () -> number = random or math.random
 		local out: { [number]: string } = {}
 		for _, cell in active do
 			if count(out) >= maxCells() then
@@ -78,7 +78,7 @@ function Mutations.new(config: any): any
 	-- Uma célula nova mutada (o respawn do servidor): célula ativa com itens e sem
 	-- mutação. Retorna (célula, variante) ou (nil, nil) quando não há onde mutar.
 	function M.spawnOne(active: { number }, counts: { number }, mutations: { [number]: string }, random: (() -> number)?): (number?, string?)
-		local roll = random or math.random
+		local roll: () -> number = random or math.random
 		if count(mutations) >= maxCells() or #active == 0 then
 			return nil, nil
 		end
@@ -98,7 +98,7 @@ function Mutations.new(config: any): any
 	-- Aplica `n` células Festiva (evento): células ativas com itens e sem mutação.
 	-- Retorna as células aplicadas.
 	function M.applyEvent(active: { number }, counts: { number }, mutations: { [number]: string }, n: number, random: (() -> number)?): { number }
-		local roll = random or math.random
+		local roll: () -> number = random or math.random
 		local applied: { number } = {}
 		for _ = 1, n * 20 do
 			if #applied >= n or count(mutations) >= maxCells() then

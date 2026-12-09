@@ -23,6 +23,34 @@ local SeasonPass = {}
 
 -- Preço do passe premium é SUGESTÃO (o que vale é o do Creator Dashboard, como nos
 -- outros passes). GamePassId = 0: sem ID real ainda, o botão mostra "Em breve".
+-- Trilhas com tipo fechado (mesmo motivo de Game.luau, ver D-063): sem a
+-- anotação, a primeira entrada `{ gems = 5 }` fixa o tipo do array e a entrada
+-- `{ pet = ... }` não cabe.
+local defaultFree: { Reward } = {
+	{ gems = 5 },
+	{ gems = 10 },
+	{ gems = 15 },
+	{ gems = 20 },
+	{ gems = 25 },
+	{ gems = 15 },
+	{ gems = 20 },
+	{ gems = 25 },
+	{ gems = 30 },
+	{ pet = "Foca:0" },
+}
+local defaultPremium: { Reward } = {
+	{ gems = 10 },
+	{ gems = 15 },
+	{ gems = 20 },
+	{ gems = 25 },
+	{ pet = "Tubarão:0" },
+	{ gems = 25 },
+	{ gems = 30 },
+	{ gems = 35 },
+	{ gems = 40 },
+	{ pet = "Dragão:1" },
+}
+
 SeasonPass.DEFAULTS = {
 	Pass = {
 		Id = "SeasonPass",
@@ -52,33 +80,11 @@ SeasonPass.DEFAULTS = {
 	Thresholds = { 150, 350, 600, 900, 1250, 1650, 2100, 2600, 3150, 3800 },
 
 	-- Trilha grátis: gemas e, no tier 10, uma Foca garantida. Total: 165 gemas + 1 pet.
-	Free = {
-		{ gems = 5 },
-		{ gems = 10 },
-		{ gems = 15 },
-		{ gems = 20 },
-		{ gems = 25 },
-		{ gems = 15 },
-		{ gems = 20 },
-		{ gems = 25 },
-		{ gems = 30 },
-		{ pet = "Foca:0" },
-	},
+	Free = defaultFree,
 	-- Trilha premium: mais gemas, um Tubarão garantido no tier 5 e um Dragão
 	-- Dourado garantido no tier 10. O Dragão Dourado só sai daqui (ou fundindo 3
 	-- Dragões): é o item limitado da temporada. Total: 200 gemas + 2 pets.
-	Premium = {
-		{ gems = 10 },
-		{ gems = 15 },
-		{ gems = 20 },
-		{ gems = 25 },
-		{ pet = "Tubarão:0" },
-		{ gems = 25 },
-		{ gems = 30 },
-		{ gems = 35 },
-		{ gems = 40 },
-		{ pet = "Dragão:1" },
-	},
+	Premium = defaultPremium,
 
 	-- Nomes dos graus dos pets (igual a Game.Pets.Tiers), para o texto da recompensa.
 	TierNames = { "", "Dourado", "Arco-íris" },
@@ -264,7 +270,7 @@ function SeasonPass.new(overrides: any?): any
 		if reward.pet then
 			local id, tier = string.match(reward.pet, "^(.+):(%d+)$")
 			local grade = cfg.TierNames[(tonumber(tier) or 0) + 1] or ""
-			local name = if grade ~= "" then string.format("%s %s", id, grade) else (id or reward.pet)
+			local name = if grade ~= "" then string.format("%s %s", id or reward.pet, grade) else (id or reward.pet)
 			return "Pet " .. name
 		end
 		return string.format("%d gemas", reward.gems or 0)

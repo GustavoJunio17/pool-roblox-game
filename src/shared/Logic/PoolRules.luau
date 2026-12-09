@@ -36,10 +36,12 @@ export type Pool = {
 }
 
 function PoolRules.new(gridSize: number, cellSize: number, total: number, shape: string?, phase: number?, rebirths: number?): Pool
-	shape = shape or "Quadrada"
-	phase = phase or 1
-	rebirths = rebirths or 0
-	local mask = PoolShapes.mask(shape, gridSize)
+	-- Locais novos com tipo fechado: reatribuir o parâmetro opcional não estreita
+	-- o tipo dele no verificador, e a tabela devolvida herdaria `string?`/`number?`.
+	local shapeName: string = shape or "Quadrada"
+	local phaseNumber: number = phase or 1
+	local rebirthsNumber: number = rebirths or 0
+	local mask = PoolShapes.mask(shapeName, gridSize)
 	local active: { number } = {}
 	for row = 1, gridSize do
 		for col = 1, gridSize do
@@ -67,9 +69,9 @@ function PoolRules.new(gridSize: number, cellSize: number, total: number, shape:
 		remaining = total,
 		counts = counts,
 		mutations = {},
-		shape = shape,
-		phase = phase,
-		rebirths = rebirths,
+		shape = shapeName,
+		phase = phaseNumber,
+		rebirths = rebirthsNumber,
 		mask = mask,
 		active = active,
 	}

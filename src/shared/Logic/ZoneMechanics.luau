@@ -27,39 +27,75 @@ local ZoneMechanics = {}
 -- Gate = o que destrava a mecânica (nil = sempre ligada): Rebirths OU Missions
 -- (missões concluídas). Pristine = o bônus de valor só vale em coluna íntegra
 -- (ainda com pelo menos metade dos itens iniciais).
+export type ZoneGate = { Rebirths: number, Missions: number }
+export type ZoneFormat = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Zone: string,
+	Rate: number,
+	Value: number,
+	Gate: ZoneGate?,
+}
+export type ZoneTheme = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Rate: number,
+	Value: number,
+	Speed: number,
+	Pristine: boolean,
+	Gate: ZoneGate?,
+}
+
+-- Listas com tipo fechado (mesmo motivo de Game.luau, ver D-063): sem a anotação,
+-- a primeira entrada (`Gate = nil`) fixa o tipo e as entradas com Gate não cabem.
+local defaultFormats: { ZoneFormat } = {
+	{ Id = "Quadrada", Name = "Praça aberta", Description = "Sem bônus nem penalidade: a base.",
+		Zone = "everywhere", Rate = 1, Value = 1, Gate = nil },
+	{ Id = "Redonda", Name = "Correnteza", Description = "A corrente leva os itens para o centro: coletar perto do centro é 25% mais rápido.",
+		Zone = "center", Rate = 1.25, Value = 1, Gate = nil },
+	{ Id = "Retangular", Name = "Pista", Description = "A faixa central é uma pista: coletar nela é 20% mais rápido.",
+		Zone = "band", Rate = 1.2, Value = 1, Gate = nil },
+	{ Id = "Cruz", Name = "Encruzilhada", Description = "O cruzamento central é o melhor ponto: coletar nele é 30% mais rápido.",
+		Zone = "intersection", Rate = 1.3, Value = 1, Gate = { Rebirths = 1, Missions = 8 } },
+	{ Id = "Losango", Name = "Fundo profundo", Description = "O fundo, no centro, é o lugar fundo: o que sai de lá vale 25% a mais.",
+		Zone = "deep", Rate = 1, Value = 1.25, Gate = { Rebirths = 1, Missions = 12 } },
+	{ Id = "L", Name = "Bolso do canto", Description = "O canto onde os braços se encontram é o bolso: o que sai de lá vale 30% a mais.",
+		Zone = "pocket", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
+	{ Id = "Orgânica", Name = "Spa", Description = "O spa acoplado é o lugar quente: o que sai de lá vale 30% a mais.",
+		Zone = "spa", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
+	{ Id = "Serpentina", Name = "Crista", Description = "A crista central da serpente é o fluxo: coletar nela é 20% mais rápido.",
+		Zone = "crest", Rate = 1.2, Value = 1, Gate = { Rebirths = 1, Missions = 12 } },
+	{ Id = "Pino", Name = "Cabeça do pino", Description = "A cabeça do pino é o alvo: coletar nela é 30% mais rápido.",
+		Zone = "head", Rate = 1.3, Value = 1, Gate = { Rebirths = 1, Missions = 8 } },
+	{ Id = "Gato", Name = "Orelhas", Description = "As orelhas do gato são o esconderijo: o que sai de lá vale 30% a mais.",
+		Zone = "ears", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 24 } },
+	{ Id = "Coração", Name = "Lóbulos", Description = "Os lóbulos do coração são o centro da festa: coletar neles é 20% mais rápido.",
+		Zone = "lobes", Rate = 1.2, Value = 1, Gate = { Rebirths = 2, Missions = 18 } },
+}
+local defaultThemes: { ZoneTheme } = {
+	{ Id = "Bolinhas", Name = "Base", Description = "Sem bônus nem penalidade: a base.",
+		Rate = 1, Value = 1, Speed = 1, Pristine = false, Gate = nil },
+	{ Id = "Doces", Name = "Grudento", Description = "Gruda: coleta 10% mais devagar, mas vale 15% a mais.",
+		Rate = 0.9, Value = 1.15, Speed = 1, Pristine = false, Gate = nil },
+	{ Id = "Frutas", Name = "Suculenta", Description = "Espreminha: o suco respinga e tudo vale 10% a mais.",
+		Rate = 1, Value = 1.1, Speed = 1, Pristine = false, Gate = nil },
+	{ Id = "Gelo", Name = "Esgorregadio", Description = "Desliza: o jogador anda 15% mais rápido na piscina.",
+		Rate = 1, Value = 1, Speed = 1.15, Pristine = false, Gate = { Rebirths = 1, Missions = 8 } },
+	{ Id = "Ouro", Name = "Pesado", Description = "Pesa: coleta 15% mais devagar, mas vale 25% a mais.",
+		Rate = 0.85, Value = 1.25, Speed = 1, Pristine = false, Gate = { Rebirths = 1, Missions = 12 } },
+	{ Id = "Cristais", Name = "Frágil", Description = "Quebra fácil: coluna íntegra (ainda com metade ou mais) vale 20% a mais; o resto vale o normal.",
+		Rate = 1, Value = 1.2, Speed = 1, Pristine = true, Gate = { Rebirths = 2, Missions = 18 } },
+	{ Id = "Planetas", Name = "Gravidade baixa", Description = "Flutua: os itens sobem até o sugador e a coleta é 15% mais rápida.",
+		Rate = 1.15, Value = 1, Speed = 1, Pristine = false, Gate = { Rebirths = 2, Missions = 24 } },
+}
+
 ZoneMechanics.DEFAULTS = {
 	MobileFactor = 0.6, -- no toque, o desvio do bônus cai para 60% (1.25 vira 1.15)
 	LadderPhases = 9, -- quem já completou a escada 1-9 uma vez destrava tudo (avô)
-	Formats = {
-		{ Id = "Quadrada", Name = "Praça aberta", Description = "Sem bônus nem penalidade: a base.",
-			Zone = "everywhere", Rate = 1, Value = 1, Gate = nil },
-		{ Id = "Redonda", Name = "Correnteza", Description = "A corrente leva os itens para o centro: coletar perto do centro é 25% mais rápido.",
-			Zone = "center", Rate = 1.25, Value = 1, Gate = nil },
-		{ Id = "Retangular", Name = "Pista", Description = "A faixa central é uma pista: coletar nela é 20% mais rápido.",
-			Zone = "band", Rate = 1.2, Value = 1, Gate = nil },
-		{ Id = "Cruz", Name = "Encruzilhada", Description = "O cruzamento central é o melhor ponto: coletar nele é 30% mais rápido.",
-			Zone = "intersection", Rate = 1.3, Value = 1, Gate = { Rebirths = 1, Missions = 8 } },
-		{ Id = "Losango", Name = "Fundo profundo", Description = "O fundo, no centro, é o lugar fundo: o que sai de lá vale 25% a mais.",
-			Zone = "deep", Rate = 1, Value = 1.25, Gate = { Rebirths = 1, Missions = 12 } },
-		{ Id = "L", Name = "Bolso do canto", Description = "O canto onde os braços se encontram é o bolso: o que sai de lá vale 30% a mais.",
-			Zone = "pocket", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
-	},
-	Themes = {
-		{ Id = "Bolinhas", Name = "Base", Description = "Sem bônus nem penalidade: a base.",
-			Rate = 1, Value = 1, Speed = 1, Pristine = false, Gate = nil },
-		{ Id = "Doces", Name = "Grudento", Description = "Gruda: coleta 10% mais devagar, mas vale 15% a mais.",
-			Rate = 0.9, Value = 1.15, Speed = 1, Pristine = false, Gate = nil },
-		{ Id = "Frutas", Name = "Suculenta", Description = "Espreminha: o suco respinga e tudo vale 10% a mais.",
-			Rate = 1, Value = 1.1, Speed = 1, Pristine = false, Gate = nil },
-		{ Id = "Gelo", Name = "Esgorregadio", Description = "Desliza: o jogador anda 15% mais rápido na piscina.",
-			Rate = 1, Value = 1, Speed = 1.15, Pristine = false, Gate = { Rebirths = 1, Missions = 8 } },
-		{ Id = "Ouro", Name = "Pesado", Description = "Pesa: coleta 15% mais devagar, mas vale 25% a mais.",
-			Rate = 0.85, Value = 1.25, Speed = 1, Pristine = false, Gate = { Rebirths = 1, Missions = 12 } },
-		{ Id = "Cristais", Name = "Frágil", Description = "Quebra fácil: coluna íntegra (ainda com metade ou mais) vale 20% a mais; o resto vale o normal.",
-			Rate = 1, Value = 1.2, Speed = 1, Pristine = true, Gate = { Rebirths = 2, Missions = 18 } },
-		{ Id = "Planetas", Name = "Gravidade baixa", Description = "Flutua: os itens sobem até o sugador e a coleta é 15% mais rápida.",
-			Rate = 1.15, Value = 1, Speed = 1, Pristine = false, Gate = { Rebirths = 2, Missions = 24 } },
-	},
+	Formats = defaultFormats,
+	Themes = defaultThemes,
 }
 
 function ZoneMechanics.new(config: any): any
@@ -72,7 +108,7 @@ function ZoneMechanics.new(config: any): any
 		missionsActive = config.Missions.Active
 	end
 
-	-- Os 6 formatos, nesta ordem. Devolve uma cópia.
+	-- Os 11 formatos, nesta ordem. Devolve uma cópia.
 	function Z.listFormats(): { any }
 		return table.clone(defaults.Formats)
 	end
@@ -197,6 +233,21 @@ function ZoneMechanics.new(config: any): any
 	-- center = círculo inscrito de raio size/4; band = faixa central (|z| pequeno);
 	-- intersection = cruzamento dos braços; deep = losango central (Manhattan);
 	-- pocket = canto onde os braços do L se encontram; everywhere = a piscina toda.
+	-- As zonas orgânicas usam as coordenadas normalizadas (u = cx/(size/2),
+	-- v = cz/(size/2)), com a MESMA geometria de PoolShapes.mask — se mudar lá,
+	-- muda aqui: lobes = os dois círculos do Coração; head = o círculo da cabeça
+	-- do Pino; ears = os dois triângulos do Gato; crest = a crista central da
+	-- faixa da Serpentina (|v - 0,42·sin(u·π)| ≤ 0,12); spa = o círculo do spa da
+	-- Orgânica.
+	local function inTriangle(px: number, pz: number, ax: number, az: number, bx: number, bz: number, cx: number, cz: number): boolean
+		local function sign(x1: number, z1: number, x2: number, z2: number, x3: number, z3: number): number
+			return (x1 - x3) * (z2 - z3) - (x2 - x3) * (z1 - z3)
+		end
+		local d1 = sign(px, pz, ax, az, bx, bz)
+		local d2 = sign(px, pz, bx, bz, cx, cz)
+		local d3 = sign(px, pz, cx, cz, ax, az)
+		return not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0))
+	end
 	function Z.inZone(zone: string, size: number, cx: number, cz: number): boolean
 		if zone == "everywhere" then
 			return true
@@ -212,6 +263,28 @@ function ZoneMechanics.new(config: any): any
 		elseif zone == "pocket" then
 			local arm = math.max(3, math.floor(size * 0.25))
 			return cx <= arm - (size + 1) / 2 and cz > (size - 1) / 2 - arm
+		elseif zone == "lobes" then
+			local u = cx / (size / 2)
+			local v = cz / (size / 2)
+			return (u + 0.5) ^ 2 + (v + 0.42) ^ 2 <= 0.42 ^ 2
+				or (u - 0.5) ^ 2 + (v + 0.42) ^ 2 <= 0.42 ^ 2
+		elseif zone == "head" then
+			local u = cx / (size / 2)
+			local v = cz / (size / 2)
+			return u * u + (v + 0.55) ^ 2 <= 0.3 ^ 2
+		elseif zone == "ears" then
+			local u = cx / (size / 2)
+			local v = cz / (size / 2)
+			return inTriangle(u, v, -0.55, -0.5, -0.25, -0.5, -0.4, -0.95)
+				or inTriangle(u, v, 0.25, -0.5, 0.55, -0.5, 0.4, -0.95)
+		elseif zone == "crest" then
+			local u = cx / (size / 2)
+			local v = cz / (size / 2)
+			return math.abs(v - 0.42 * math.sin(u * math.pi)) <= 0.12
+		elseif zone == "spa" then
+			local u = cx / (size / 2)
+			local v = cz / (size / 2)
+			return (u + 0.05) ^ 2 + (v - 0.6) ^ 2 <= 0.25 ^ 2
 		end
 		return true
 	end
