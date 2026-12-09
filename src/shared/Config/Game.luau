@@ -104,7 +104,7 @@ local cosmetics: { Cosmetic } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.18.0" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.19.0" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
@@ -179,6 +179,110 @@ return {
 		Cap = 0.40,
 	},
 
+	-- Troca (v0.19.0): dois jogadores do mesmo servidor trocam pets, estátuas e
+	-- amostras de bolinha mutada, com guia de valor em pontos. A bolinha mutada em
+	-- si não é trocável (ela mora na piscina): coletar de célula mutada concede
+	-- amostras (5% por item mutado, teto de 20 por jogador), sem valor de venda.
+	Trade = {
+		MaxOfferLines = 6, -- linhas por lado numa oferta (6 pets, 6 estátuas, 6 amostras...)
+		MaxSamples = 20, -- amostras guardadas por jogador (o excedente se perde)
+		SampleChancePerItem = 0.05, -- chance de cada item mutado coletado virar 1 amostra
+		CooldownSeconds = 10, -- entre uma troca concluída e a próxima, por jogador
+		SessionTimeoutSeconds = 120, -- sessão aberta sem ação expira
+		PetRarityBase = { Comum = 10, Raro = 25, ["Épico"] = 60, ["Lendário"] = 150 },
+		StatueBase = 20, -- pontos de uma estátua Comum Normal (raridade e grau multiplicam)
+		SampleBase = 5, -- pontos por unidade de multiplicador da variante (Dourada = 50)
+	},
+
+	-- Passe da Temporada (v0.19.0): temporada de 30 dias, 10 tiers, trilhas grátis
+	-- e premium com recompensas certas (nunca sorteio). As datas da Temporada 1 são
+	-- PLACEHOLDER (15 dez 2026 – 14 jan 2027): confirmar o StartUnix real antes de
+	-- publicar. Preço do premium (349) é sugestão: o que vale é o do Dashboard.
+	SeasonPass = {
+		Pass = {
+			Id = "SeasonPass",
+			Name = "Passe da Temporada",
+			Description = "Desbloqueia a trilha premium desta temporada: mais gemas, um Tubarão garantido e um Dragão Dourado no tier 10",
+			Price = 349,
+			GamePassId = 0,
+		},
+		Season = { Id = "S1", Name = "Festa na Piscina", StartUnix = 1797303600, DurationDays = 30 },
+		Tiers = 10,
+		XpPerClear = 15, -- XP ao limpar uma fase (a piscina de treino não conta)
+		XpPerItems = 500, -- 1 XP a cada 500 itens coletados
+		CollectXpPerPool = 15, -- teto de XP de coleta por piscina
+		XpPerMission = 20, -- XP ao cumprir uma missão
+		XpPerEvent = 5, -- XP ao participar de um evento (100+ itens durante ele)
+		EventMinItems = 100,
+		Thresholds = { 150, 350, 600, 900, 1250, 1650, 2100, 2600, 3150, 3800 }, -- XP acumulado por tier
+		Free = {
+			{ gems = 5 },
+			{ gems = 10 },
+			{ gems = 15 },
+			{ gems = 20 },
+			{ gems = 25 },
+			{ gems = 15 },
+			{ gems = 20 },
+			{ gems = 25 },
+			{ gems = 30 },
+			{ pet = "Foca:0" },
+		},
+		Premium = {
+			{ gems = 10 },
+			{ gems = 15 },
+			{ gems = 20 },
+			{ gems = 25 },
+			{ pet = "Tubarão:0" },
+			{ gems = 25 },
+			{ gems = 30 },
+			{ gems = 35 },
+			{ gems = 40 },
+			{ pet = "Dragão:1" },
+		},
+		TierNames = { "", "Dourado", "Arco-íris" },
+	},
+
+	-- Mecânica por zona (v0.19.0, auditoria de ritmo): cada formato e cada tema tem
+	-- uma mecânica própria, além do visual. Rate = velocidade de coleta na zona;
+	-- Value = valor de venda; Speed = velocidade de movimento. Gate = o que
+	-- destrava a mecânica (nil = sempre ligada): Rebirths OU Missions. Pristine =
+	-- o bônus de valor só vale em coluna íntegra (metade ou mais dos itens iniciais).
+	-- A mecânica muda velocidade ou valor, nunca a contagem (1 item = 1 item).
+	Zone = {
+		MobileFactor = 0.6, -- no toque, o desvio do bônus cai para 60% (1.25 vira 1.15)
+		LadderPhases = 9, -- quem já completou a escada 1-9 uma vez destrava tudo (avô)
+		Formats = {
+			{ Id = "Quadrada", Name = "Praça aberta", Description = "Sem bônus nem penalidade: a base.",
+				Zone = "everywhere", Rate = 1, Value = 1, Gate = nil },
+			{ Id = "Redonda", Name = "Correnteza", Description = "A corrente leva os itens para o centro: coletar perto do centro é 25% mais rápido.",
+				Zone = "center", Rate = 1.25, Value = 1, Gate = nil },
+			{ Id = "Retangular", Name = "Pista", Description = "A faixa central é uma pista: coletar nela é 20% mais rápido.",
+				Zone = "band", Rate = 1.2, Value = 1, Gate = nil },
+			{ Id = "Cruz", Name = "Encruzilhada", Description = "O cruzamento central é o melhor ponto: coletar nele é 30% mais rápido.",
+				Zone = "intersection", Rate = 1.3, Value = 1, Gate = { Rebirths = 1, Missions = 8 } },
+			{ Id = "Losango", Name = "Fundo profundo", Description = "O fundo, no centro, é o lugar fundo: o que sai de lá vale 25% a mais.",
+				Zone = "deep", Rate = 1, Value = 1.25, Gate = { Rebirths = 1, Missions = 12 } },
+			{ Id = "L", Name = "Bolso do canto", Description = "O canto onde os braços se encontram é o bolso: o que sai de lá vale 30% a mais.",
+				Zone = "pocket", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
+		},
+		Themes = {
+			{ Id = "Bolinhas", Name = "Base", Description = "Sem bônus nem penalidade: a base.",
+				Rate = 1, Value = 1, Speed = 1, Pristine = false, Gate = nil },
+			{ Id = "Doces", Name = "Grudento", Description = "Gruda: coleta 10% mais devagar, mas vale 15% a mais.",
+				Rate = 0.9, Value = 1.15, Speed = 1, Pristine = false, Gate = nil },
+			{ Id = "Frutas", Name = "Suculenta", Description = "Espreminha: o suco respinga e tudo vale 10% a mais.",
+				Rate = 1, Value = 1.1, Speed = 1, Pristine = false, Gate = nil },
+			{ Id = "Gelo", Name = "Esgorregadio", Description = "Desliza: o jogador anda 15% mais rápido na piscina.",
+				Rate = 1, Value = 1, Speed = 1.15, Pristine = false, Gate = { Rebirths = 1, Missions = 8 } },
+			{ Id = "Ouro", Name = "Pesado", Description = "Pesa: coleta 15% mais devagar, mas vale 25% a mais.",
+				Rate = 0.85, Value = 1.25, Speed = 1, Pristine = false, Gate = { Rebirths = 1, Missions = 12 } },
+			{ Id = "Cristais", Name = "Frágil", Description = "Quebra fácil: coluna íntegra (ainda com metade ou mais) vale 20% a mais; o resto vale o normal.",
+				Rate = 1, Value = 1.2, Speed = 1, Pristine = true, Gate = { Rebirths = 2, Missions = 18 } },
+			{ Id = "Planetas", Name = "Gravidade baixa", Description = "Flutua: os itens sobem até o sugador e a coleta é 15% mais rápida.",
+				Rate = 1.15, Value = 1, Speed = 1, Pristine = false, Gate = { Rebirths = 2, Missions = 24 } },
+		},
+	},
+
 	Competition = {
 		-- tempo para limpar a piscina; Bonus = quanto do bônus de limpeza é somado
 		Medals = {
@@ -208,6 +312,8 @@ return {
 		XpGrowth = 1.3,
 		LevelBonus = 0.05, -- +5% de força por nível
 		FuseCount = 3, -- iguais que viram um de grau acima
+		ShinyChance = 0.01, -- chance de um ovo chocar Brilhante (v0.19.0; ver PetRules.rollShiny)
+		ShinyMult = 1.5, -- força do Brilhante; multiplica com o grau (Dourado Brilhante x3,3; Arco-íris Brilhante x7,5)
 		Tiers = {
 			{ Name = "", Power = 1 },
 			{ Name = "Dourado", Power = 2.2 },
@@ -351,6 +457,7 @@ return {
 			{ Id = "Turbo", Name = "Turbo para sempre", Description = "Suga o dobro por vez", Price = 199, GamePassId = 0 },
 			{ Id = "Vip", Name = "VIP", Description = "Vendas +25%, sugador e rastro Diamante", Price = 249, GamePassId = 0 },
 			{ Id = "Collector", Name = "Colecionador", Description = "Mais 1 pedestal de estátua e +10% de chance de estátua ao limpar a piscina", Price = 179, GamePassId = 0 },
+			{ Id = "SeasonPass", Name = "Passe da Temporada", Description = "Desbloqueia a trilha premium desta temporada: mais gemas, um Tubarão garantido e um Dragão Dourado no tier 10", Price = 349, GamePassId = 0 },
 		},
 		-- pode comprar várias vezes. Pools = moedas equivalentes a tantas piscinas inteiras da sua fase
 		Products = products,
