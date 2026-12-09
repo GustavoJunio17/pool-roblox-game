@@ -51,6 +51,28 @@ export type Cosmetic = {
 	Hose: { number },
 }
 
+export type SeasonReward = { gems: number?, pet: string? }
+export type ZoneGate = { Rebirths: number, Missions: number }
+export type ZoneFormat = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Zone: string,
+	Rate: number,
+	Value: number,
+	Gate: ZoneGate?,
+}
+export type ZoneTheme = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Rate: number,
+	Value: number,
+	Speed: number,
+	Pristine: boolean,
+	Gate: ZoneGate?,
+}
+
 local themes: { Theme } = {
 	{ Name = "Piscina de Bolinhas", Item = "bolinhas", Flow = { Step = 1, Moves = 60, Seconds = 0.35, Hop = 0.6, Roll = 1, Push = 1 },
 		Colors = { { 255, 75, 75 }, { 255, 200, 40 }, { 70, 200, 90 }, { 60, 150, 255 }, { 180, 90, 255 } } },
@@ -103,8 +125,67 @@ local cosmetics: { Cosmetic } = {
 	{ Id = "TrailRainbow", Slot = "Trail", Name = "Arco-íris", Coins = 0, Gems = 100, Body = { 255, 60, 120 }, Hose = { 60, 220, 255 } },
 }
 
+-- Recompensas e mecânicas com tipo fechado: sem a anotação, o verificador infere
+-- o tipo do array pela primeira entrada (`{ gems = 5 }` vira `{| gems: number |}` e
+-- a entrada `{ pet = ... }` não cabe; `Gate = nil` vira `Gate: nil` e as entradas
+-- com Gate não cabem). Ver D-063.
+local seasonFree: { SeasonReward } = {
+	{ gems = 5 },
+	{ gems = 10 },
+	{ gems = 15 },
+	{ gems = 20 },
+	{ gems = 25 },
+	{ gems = 15 },
+	{ gems = 20 },
+	{ gems = 25 },
+	{ gems = 30 },
+	{ pet = "Foca:0" },
+}
+local seasonPremium: { SeasonReward } = {
+	{ gems = 10 },
+	{ gems = 15 },
+	{ gems = 20 },
+	{ gems = 25 },
+	{ pet = "Tubarão:0" },
+	{ gems = 25 },
+	{ gems = 30 },
+	{ gems = 35 },
+	{ gems = 40 },
+	{ pet = "Dragão:1" },
+}
+local zoneFormats: { ZoneFormat } = {
+	{ Id = "Quadrada", Name = "Praça aberta", Description = "Sem bônus nem penalidade: a base.",
+		Zone = "everywhere", Rate = 1, Value = 1, Gate = nil },
+	{ Id = "Redonda", Name = "Correnteza", Description = "A corrente leva os itens para o centro: coletar perto do centro é 25% mais rápido.",
+		Zone = "center", Rate = 1.25, Value = 1, Gate = nil },
+	{ Id = "Retangular", Name = "Pista", Description = "A faixa central é uma pista: coletar nela é 20% mais rápido.",
+		Zone = "band", Rate = 1.2, Value = 1, Gate = nil },
+	{ Id = "Cruz", Name = "Encruzilhada", Description = "O cruzamento central é o melhor ponto: coletar nele é 30% mais rápido.",
+		Zone = "intersection", Rate = 1.3, Value = 1, Gate = { Rebirths = 1, Missions = 8 } },
+	{ Id = "Losango", Name = "Fundo profundo", Description = "O fundo, no centro, é o lugar fundo: o que sai de lá vale 25% a mais.",
+		Zone = "deep", Rate = 1, Value = 1.25, Gate = { Rebirths = 1, Missions = 12 } },
+	{ Id = "L", Name = "Bolso do canto", Description = "O canto onde os braços se encontram é o bolso: o que sai de lá vale 30% a mais.",
+		Zone = "pocket", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
+}
+local zoneThemes: { ZoneTheme } = {
+	{ Id = "Bolinhas", Name = "Base", Description = "Sem bônus nem penalidade: a base.",
+		Rate = 1, Value = 1, Speed = 1, Pristine = false, Gate = nil },
+	{ Id = "Doces", Name = "Grudento", Description = "Gruda: coleta 10% mais devagar, mas vale 15% a mais.",
+		Rate = 0.9, Value = 1.15, Speed = 1, Pristine = false, Gate = nil },
+	{ Id = "Frutas", Name = "Suculenta", Description = "Espreminha: o suco respinga e tudo vale 10% a mais.",
+		Rate = 1, Value = 1.1, Speed = 1, Pristine = false, Gate = nil },
+	{ Id = "Gelo", Name = "Esgorregadio", Description = "Desliza: o jogador anda 15% mais rápido na piscina.",
+		Rate = 1, Value = 1, Speed = 1.15, Pristine = false, Gate = { Rebirths = 1, Missions = 8 } },
+	{ Id = "Ouro", Name = "Pesado", Description = "Pesa: coleta 15% mais devagar, mas vale 25% a mais.",
+		Rate = 0.85, Value = 1.25, Speed = 1, Pristine = false, Gate = { Rebirths = 1, Missions = 12 } },
+	{ Id = "Cristais", Name = "Frágil", Description = "Quebra fácil: coluna íntegra (ainda com metade ou mais) vale 20% a mais; o resto vale o normal.",
+		Rate = 1, Value = 1.2, Speed = 1, Pristine = true, Gate = { Rebirths = 2, Missions = 18 } },
+	{ Id = "Planetas", Name = "Gravidade baixa", Description = "Flutua: os itens sobem até o sugador e a coleta é 15% mais rápida.",
+		Rate = 1.15, Value = 1, Speed = 1, Pristine = false, Gate = { Rebirths = 2, Missions = 24 } },
+}
+
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.19.2" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.19.3" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
@@ -215,30 +296,8 @@ return {
 		XpPerEvent = 5, -- XP ao participar de um evento (100+ itens durante ele)
 		EventMinItems = 100,
 		Thresholds = { 150, 350, 600, 900, 1250, 1650, 2100, 2600, 3150, 3800 }, -- XP acumulado por tier
-		Free = {
-			{ gems = 5 },
-			{ gems = 10 },
-			{ gems = 15 },
-			{ gems = 20 },
-			{ gems = 25 },
-			{ gems = 15 },
-			{ gems = 20 },
-			{ gems = 25 },
-			{ gems = 30 },
-			{ pet = "Foca:0" },
-		},
-		Premium = {
-			{ gems = 10 },
-			{ gems = 15 },
-			{ gems = 20 },
-			{ gems = 25 },
-			{ pet = "Tubarão:0" },
-			{ gems = 25 },
-			{ gems = 30 },
-			{ gems = 35 },
-			{ gems = 40 },
-			{ pet = "Dragão:1" },
-		},
+		Free = seasonFree,
+		Premium = seasonPremium,
 		TierNames = { "", "Dourado", "Arco-íris" },
 	},
 
@@ -251,36 +310,8 @@ return {
 	Zone = {
 		MobileFactor = 0.6, -- no toque, o desvio do bônus cai para 60% (1.25 vira 1.15)
 		LadderPhases = 9, -- quem já completou a escada 1-9 uma vez destrava tudo (avô)
-		Formats = {
-			{ Id = "Quadrada", Name = "Praça aberta", Description = "Sem bônus nem penalidade: a base.",
-				Zone = "everywhere", Rate = 1, Value = 1, Gate = nil },
-			{ Id = "Redonda", Name = "Correnteza", Description = "A corrente leva os itens para o centro: coletar perto do centro é 25% mais rápido.",
-				Zone = "center", Rate = 1.25, Value = 1, Gate = nil },
-			{ Id = "Retangular", Name = "Pista", Description = "A faixa central é uma pista: coletar nela é 20% mais rápido.",
-				Zone = "band", Rate = 1.2, Value = 1, Gate = nil },
-			{ Id = "Cruz", Name = "Encruzilhada", Description = "O cruzamento central é o melhor ponto: coletar nele é 30% mais rápido.",
-				Zone = "intersection", Rate = 1.3, Value = 1, Gate = { Rebirths = 1, Missions = 8 } },
-			{ Id = "Losango", Name = "Fundo profundo", Description = "O fundo, no centro, é o lugar fundo: o que sai de lá vale 25% a mais.",
-				Zone = "deep", Rate = 1, Value = 1.25, Gate = { Rebirths = 1, Missions = 12 } },
-			{ Id = "L", Name = "Bolso do canto", Description = "O canto onde os braços se encontram é o bolso: o que sai de lá vale 30% a mais.",
-				Zone = "pocket", Rate = 1, Value = 1.3, Gate = { Rebirths = 2, Missions = 18 } },
-		},
-		Themes = {
-			{ Id = "Bolinhas", Name = "Base", Description = "Sem bônus nem penalidade: a base.",
-				Rate = 1, Value = 1, Speed = 1, Pristine = false, Gate = nil },
-			{ Id = "Doces", Name = "Grudento", Description = "Gruda: coleta 10% mais devagar, mas vale 15% a mais.",
-				Rate = 0.9, Value = 1.15, Speed = 1, Pristine = false, Gate = nil },
-			{ Id = "Frutas", Name = "Suculenta", Description = "Espreminha: o suco respinga e tudo vale 10% a mais.",
-				Rate = 1, Value = 1.1, Speed = 1, Pristine = false, Gate = nil },
-			{ Id = "Gelo", Name = "Esgorregadio", Description = "Desliza: o jogador anda 15% mais rápido na piscina.",
-				Rate = 1, Value = 1, Speed = 1.15, Pristine = false, Gate = { Rebirths = 1, Missions = 8 } },
-			{ Id = "Ouro", Name = "Pesado", Description = "Pesa: coleta 15% mais devagar, mas vale 25% a mais.",
-				Rate = 0.85, Value = 1.25, Speed = 1, Pristine = false, Gate = { Rebirths = 1, Missions = 12 } },
-			{ Id = "Cristais", Name = "Frágil", Description = "Quebra fácil: coluna íntegra (ainda com metade ou mais) vale 20% a mais; o resto vale o normal.",
-				Rate = 1, Value = 1.2, Speed = 1, Pristine = true, Gate = { Rebirths = 2, Missions = 18 } },
-			{ Id = "Planetas", Name = "Gravidade baixa", Description = "Flutua: os itens sobem até o sugador e a coleta é 15% mais rápida.",
-				Rate = 1.15, Value = 1, Speed = 1, Pristine = false, Gate = { Rebirths = 2, Missions = 24 } },
-		},
+		Formats = zoneFormats,
+		Themes = zoneThemes,
 	},
 
 	Competition = {
