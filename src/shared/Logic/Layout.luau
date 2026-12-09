@@ -84,6 +84,31 @@ function Layout.gardenSpot(config: any, index: number, u: number, v: number): (n
 	return p.x + u, p.z - p.front * (half + config.Statues.Gap + v)
 end
 
+-- Âncoras dos enfeites do lote (v0.21.0, ver D-065): posições fixas, fora da grade
+-- da piscina (meia largura máxima `half`), fora do caminho até a área de venda
+-- (faixa x ±7 na frente) e fora dos pedestais do jardim (u ±7/±21, v 12/28).
+-- O spa fica grudado na borda de trás: o centro está fora da grade e só a calha
+-- de bolinhas cruza a borda. As tochas ficam nas 4 quinas do deck, dos dois lados.
+function Layout.decorSpots(config: any, index: number): { [string]: any }
+	local p = Layout.plot(config, index)
+	local half = config.Pool.Cells * config.Pool.CellSize / 2
+	return {
+		loungers = {
+			{ x = p.x + half + 12, z = p.z + p.front * 18 },
+			{ x = p.x + half + 12, z = p.z + p.front * 26 },
+		},
+		torches = {
+			{ x = p.x - (half + 7), z = p.z - (half + 7) },
+			{ x = p.x + (half + 7), z = p.z - (half + 7) },
+			{ x = p.x - (half + 7), z = p.z + (half + 7) },
+			{ x = p.x + (half + 7), z = p.z + (half + 7) },
+		},
+		firePit = { x = p.x - (half + 18), z = p.z + p.front * 12 },
+		miniPool = { x = p.x - (half + 20), z = p.z - p.front * 10 },
+		spa = { x = p.x + half * 0.45, z = p.z - p.front * (half + 4.5) },
+	}
+end
+
 function Layout.onSellPad(config: any, index: number, x: number, z: number): boolean
 	local p = Layout.plot(config, index)
 	local half = config.World.SellPadSize / 2

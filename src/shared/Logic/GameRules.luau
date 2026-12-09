@@ -27,6 +27,7 @@ export type State = {
 	equipped: { string }, -- chaves dos pets em uso
 	boosts: { [string]: number }, -- segundos restantes
 	owned: { [string]: boolean }, -- visuais comprados
+	decorations: { [string]: boolean }, -- enfeites do lote comprados (v0.21.0)
 	skin: string,
 	trail: string,
 	statues: any, -- StatueRules.Inventory (não zera no rebirth)
@@ -348,6 +349,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			equipped = {},
 			boosts = {},
 			owned = {},
+			decorations = {},
 			skin = "SkinClassic",
 			trail = "TrailNone",
 			statues = if Statues then Statues.newInventory() else {},
@@ -607,6 +609,17 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 		return Social.friendsBonus(state.friends)
 	end
 
+	-- Bônus de venda por Charme (v0.21.0): +2% por enfeite comprado, teto de +10%.
+	-- Comprado com moedas que qualquer um ganha jogando, então vale para o ranking
+	-- de tempo como o bônus de pet e de estátua (ver D-027).
+	function R.charmBonus(state: State): number
+		return Meta.charmBonus(state)
+	end
+
+	function R.charmPercent(state: State): number
+		return Meta.charmPercent(state)
+	end
+
 	-- Vende a mochila. Retorna as moedas ganhas.
 	function R.sell(state: State): number
 		if state.carried <= 0 then
@@ -617,7 +630,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			multiplier *= 2
 		end
 		local vip = if state.passes.Vip then config.Shop.VipSellBonus else 0
-		local bonus = 1 + R.petBonus(state).value + R.statueBuffs(state).Sell + vip + R.friendsBonus(state)
+		local bonus = 1 + R.petBonus(state).value + R.statueBuffs(state).Sell + vip + R.friendsBonus(state) + R.charmBonus(state)
 		local gained = math.floor(state.carriedValue * bonus * multiplier)
 		state.coins += gained
 		state.carried = 0
@@ -898,6 +911,7 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			equipped = table.clone(state.equipped),
 			boosts = table.clone(state.boosts),
 			owned = table.clone(state.owned),
+			decorations = table.clone(state.decorations),
 			skin = state.skin,
 			trail = state.trail,
 			statues = table.clone(state.statues),
@@ -948,6 +962,15 @@ function GameRules.new(config: any, poolRules: any, petRules: any, metaRules: an
 			for _, item in config.Cosmetics do
 				if data.owned[item.Id] == true then
 					state.owned[item.Id] = true
+				end
+			end
+		end
+		-- Enfeites do lote (v0.21.0): só ids do catálogo; save antigo (sem o campo)
+		-- começa sem nenhum, e id desconhecido é ignorado.
+		if type(data.decorations) == "table" then
+			for _, item in config.Decorations do
+				if data.decorations[item.Id] == true then
+					state.decorations[item.Id] = true
 				end
 			end
 		end

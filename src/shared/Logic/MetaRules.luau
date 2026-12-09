@@ -86,6 +86,52 @@ function MetaRules.new(config: any)
 		return true, nil
 	end
 
+	-- DECORAÇÕES ------------------------------------------------------------
+	function M.decorDef(id: string): any
+		return find(config.Decorations, id)
+	end
+
+	-- Quantos enfeites o jogador já comprou.
+	function M.charmCount(state: any): number
+		local n = 0
+		for _, item in config.Decorations do
+			if state.decorations[item.Id] then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	-- Charme em pontos percentuais inteiros (0..10): +2pp por enfeite, teto de 10pp.
+	-- Inteiro de propósito: nada de 0.06 virando 6.0000001% no HUD.
+	function M.charmPercent(state: any): number
+		local per = math.floor(config.Charm.PerItem * 100 + 0.5)
+		local cap = math.floor(config.Charm.Cap * 100 + 0.5)
+		return math.min(M.charmCount(state) * per, cap)
+	end
+
+	-- Charme como fração para a venda (0..0.10).
+	function M.charmBonus(state: any): number
+		return M.charmPercent(state) / 100
+	end
+
+	-- Compra um enfeite com moedas. Retorna (ok, motivo).
+	function M.buyDecoration(state: any, id: string): (boolean, string?)
+		local item = M.decorDef(id)
+		if not item then
+			return false, "Unknown"
+		end
+		if state.decorations[id] then
+			return false, "Owned"
+		end
+		if state.coins < item.Price then
+			return false, "NoCoins"
+		end
+		state.coins -= item.Price
+		state.decorations[id] = true
+		return true, nil
+	end
+
 	-- PRÊMIO DIÁRIO ----------------------------------------------------------
 	local function dayOf(now: number): number
 		return math.floor(now / 86400)
