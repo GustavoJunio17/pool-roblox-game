@@ -271,6 +271,12 @@ guardava isso.
   Veterano", "Mestre Colecionador"). Selos são só coleção: não dão bônus, para
   não mexer no equilíbrio.
 
+## Enfeites do lote e Charme (v0.21.0)
+- Aba **Decoração** na loja: 6 enfeites compráveis com moedas, um de cada — Tocha tiki (300, põe 4 tochas com chama e luz nas quinas do deck), Espreguiçadeira (500, põe 2 ao lado do deck), Fogueira (800, anel de pedras com fogo, luz e 3 bancos), Deck ampliado (1500, deck mais largo, canto de descanso com 2 bancos e entrada maior), Mini-piscina de bolinhas (2500) e Spa de bolinhas (3000).
+- **As piscinas são de bolinhas, não de água**: a mini-piscina natural e o spa do documento de pesquisa viraram poços decorativos de bolinhas da cor do tema, estáticos — o spa fica grudado na borda de trás da piscina, com uma calha curta de bolinhas descendo para ela. Nada de água, nenhuma cascata, nenhum spillover. As bolinhas decorativas não entram na economia, não são coletáveis e não contam no HUD.
+- **Charme**: cada enfeite soma +2% no valor de venda das bolinhas, teto de +10%. O nível aparece na aba Decoração e no título do HUD. A posse salva junto com o resto do perfil e sobrevive ao rebirth.
+- Posições fixas ao redor do lote, fora da grade, fora do caminho até a venda e fora dos pedestais do jardim; o deck e os enfeites são refeitos a cada compra e a cada troca de fase (o tema muda e as bolinhas decorativas mudam junto).
+
 ## Loja (v0.10.0)
 - Impulsos de 5 min com gemas: Moedas x2, Turbo Coletor, Mochila Elástica, Trevo da Sorte.
 - Visuais do sugador e rastros, com moedas ou gemas.

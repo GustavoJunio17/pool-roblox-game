@@ -443,3 +443,44 @@
 
   (Renumerada de D-063 para D-064 no rebase sobre a v0.19.3, que já usava D-063
   para a configuração de tipos.)
+
+- **D-065** (v0.21.0) Enfeites ao redor da piscina + Charme, os 5 melhores do
+  documento de pesquisa ("Enfeites ao redor da piscina"), com uma adaptação
+  obrigatória do Hugo: **as piscinas são de bolinhas, não de água**. Nada de água
+  em lugar nenhum nos itens novos: nenhuma Part azul de água, nenhum spillover,
+  nenhuma cascata. A mini-piscina natural virou **mini-piscina de bolinhas com
+  pedras** (poço decorativo redondo com borda de pedras cinzas, cheio de bolinhas
+  da cor do tema, estáticas) e o spa virou **spa de bolinhas** (poço redondo
+  elevado grudado na borda de trás, com uma calha curta de bolinhas descendo
+  para a piscina — estática, sem animação por enquanto). As bolinhas decorativas
+  são Parts do cenário, não itens da grade: não entram na economia, não são
+  coletáveis e não contam no HUD. A entrada de praia, a borda infinita e a gruta
+  ficaram fora, como o documento recomenda (mexem na grade e no buraco).
+
+  Os 5 itens: **Tocha tiki** (4 tochas com chama e luz nas quinas do deck, 300
+  moedas), **Espreguiçadeira** (2 ao lado do deck, 500), **Fogueira** (anel de
+  pedras com fogo, luz e 3 bancos, 800), **Deck ampliado** (deck mais largo, canto
+  de descanso com 2 bancos e entrada maior, 1500), **Mini-piscina de bolinhas**
+  (2500) e **Spa de bolinhas** (3000). Preços padrão em `Game.Decorations`,
+  ajustáveis. A cor de madeira do deck é uma só (por tema não ficou trivial sem
+  virar outra coisa). Posições fixas em `Layout.decorSpots`, fora da grade, fora
+  do caminho até a venda e fora dos pedestais do jardim — verificado por teste
+  puro nos 8 lotes. O deck mora num modelo "Decor" próprio por lote (não no
+  buildPlot), refeito a cada compra e a cada troca de fase, porque o tema muda e
+  as bolinhas decorativas mudam junto. O spa encosta na borda de trás (a frente
+  dele é a borda da piscina) e não é o spa da zona da Orgânica, que fica dentro
+  da piscina. A espreguiçadeira do guarda-sol já existia; a comprável reaproveita
+  o mesmo desenho.
+
+  **Charme**: cada enfeite comprado soma +2% no valor de venda das bolinhas,
+  teto de +10% (6 enfeites dariam 12%). Comprado com moedas que qualquer um
+  ganha jogando, então vale para o ranking de tempo como o bônus de pet e de
+  estátua. O nível aparece na aba Decoração ("Charme: +X% nas vendas · N/6
+  enfeites") e no título do HUD ("Charme +X%"). A posse salva no DataStore
+  junto com o resto (`state.decorations`, restaurado só com ids do catálogo) e
+  sobrevive ao rebirth como os visuais. Testes: 236 puros, 0 falhas (13 novos:
+  catálogo, Charme e teto, compra e erros, venda com Charme, save/rebirth,
+  piscina intacta e as posições nos 8 lotes).
+
+  (Renumerada de D-064 para D-065 no rebase sobre a v0.20.0, que já usava D-064
+  para os formatos orgânicos.)
