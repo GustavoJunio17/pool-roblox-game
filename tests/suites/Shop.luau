@@ -159,7 +159,9 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("passes têm nomes únicos e a regra de cada um existe", function()
-		local known = { Backpack = true, Sell = true, PetSlot = true, Turbo = true, Vip = true, Collector = true }
+		-- SeasonPass (v0.19.0): a regra vive no SeasonPassService, que lê
+		-- state.passes.SeasonPass na hora do resgate do track premium.
+		local known = { Backpack = true, Sell = true, PetSlot = true, Turbo = true, Vip = true, Collector = true, SeasonPass = true }
 		local seen: { [string]: boolean } = {}
 		for _, pass in Config.Shop.Passes do
 			assert(known[pass.Id] and not seen[pass.Id], pass.Id)
