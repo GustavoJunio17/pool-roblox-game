@@ -109,6 +109,21 @@ O toboágua tem escada, calha sólida e escorrega de verdade; pular sai no meio.
 - Nível 1 a 20: ganham experiência enquanto o jogador coleta (+5% de força por nível).
 - Fusão: 3 iguais viram Dourado (x2,2); 3 dourados viram Arco-íris (x5).
 
+## Animações dos pets (v0.17.2)
+Cada espécie anima o modelo inteiro do seu jeito (`src/shared/Logic/PetAnimations.luau`, puro e testado; o `PetController` converte a pose em CFrame). Os modelos são peças Anchored sem rig, então não há animação peça por peça — o que muda é balanço, inclinação, giro, altura e mergulho. No celular a amplitude cai para 60%.
+
+| Pet | Andando/seguindo | Truque (a cada 6–12 s) | Mergulho |
+|---|---|---|---|
+| Patinho | balança de um lado para o outro (waddle), pulinho constante | pulinho de quack | de cabeça para baixo, batendo asa |
+| Peixinho | nada em S, balançando o rabo | dardo para frente | mergulho raso e rápido |
+| Caranguejo | anda de lado, aos solavancos | disparada lateral | de lado, inclinado 55° |
+| Polvo | flutua devagar, pulsando | pulso com giro | a jato, girando |
+| Tartaruga | desliza lenta e estável, quase sem balanço | se encolhe | devagar, quase reto |
+| Foca | quica como bola | cambalhota (giro 360°) | de barriga (flop, -70°) |
+| Tubarão | cruza reto, só com o vai-e-vem da cauda | dardo para frente | em dardo, -55° |
+| Baleia | flutua majestosa e lenta, alta | pulo com jato | em arco profundo, -60° |
+| Dragão | voa alto batendo asa (pitch + roll rápidos) | looping (giro 360° no pitch) | em picada, -45° |
+
 ## Loja (v0.10.0)
 - Impulsos de 5 min com gemas: Moedas x2, Turbo Coletor, Mochila Elástica, Trevo da Sorte.
 - Visuais do sugador e rastros, com moedas ou gemas.
