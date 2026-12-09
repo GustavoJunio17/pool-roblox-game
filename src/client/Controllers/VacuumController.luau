@@ -2,6 +2,7 @@
 -- O sugador: bocal na mão, mangueira até a mochila, redemoinho de ar enquanto suga e os itens
 -- entrando em espiral pelo bocal e viajando pela mangueira. Só visual, desenhado para todos os
 -- jogadores a partir dos atributos "Sucking" e "VacuumLevel" que o servidor põe em cada um.
+-- Só aparece dentro da própria piscina (ou perto dela): o servidor põe "InPool" em cada um.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -191,6 +192,12 @@ local function update(player: Player, rig: Rig, dt: number, now: number)
 	local camera = workspace.CurrentCamera
 	local distance = if root and camera then (camera.CFrame.Position - root.Position).Magnitude else math.huge
 	if not character or not root or not camera or distance > VIEW_DISTANCE then
+		hide(rig)
+		return
+	end
+	-- O sugador só aparece dentro da própria piscina (ou perto dela): fora dela, o
+	-- jogador anda com as mãos livres. O servidor põe "InPool" em cada jogador.
+	if player:GetAttribute("InPool") ~= true then
 		hide(rig)
 		return
 	end
