@@ -13,6 +13,7 @@ local PoolRules = require(ReplicatedStorage.Shared.Logic.PoolRules)
 local PoolShapes = require(ReplicatedStorage.Shared.Logic.PoolShapes)
 local TradeRules = require(ReplicatedStorage.Shared.Logic.TradeRules)
 local Tutorial = require(ReplicatedStorage.Shared.Logic.Tutorial)
+local Logger = require(ReplicatedStorage.Shared.Util.Logger)
 local Net = require(ReplicatedStorage.Shared.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
@@ -25,11 +26,15 @@ local Backpack = require(script.Parent.Parent.Lib.BackpackModel)
 
 local GameService = {}
 
+local log = Logger.new("GameService")
+
 -- Passe da Temporada (v0.19.0): carregado no Init, não no topo — o
 -- SeasonPassService requer o GameService, e o ciclo no topo travaria a carga.
 -- O IndexRules vive no Rules (Rules.Index), uma instância só para o servidor.
 local SeasonPassService: any = nil
 local Index = Rules.Index
+-- Troca (v0.19.0): grantSamples é método da instância, não do módulo (D-062).
+local Trade = TradeRules.new(Game)
 
 local states: { [Player]: GameRules.State } = {}
 local rareTimers: { [Player]: number } = {}
@@ -414,6 +419,14 @@ local function step(player: Player, state: GameRules.State, dt: number)
 	end
 
 	local sucking = false
+	-- Dentro da própria piscina (ou perto dela): o sugador só aparece aí (D-062).
+	-- Fora dela, o jogador anda com as mãos livres e o som de sucção fica mudo.
+	local inPool = false
+	if position.Y < 20 then
+		local lx, lz = position.X - plot.x, position.Z - plot.z
+		local half = state.pool.cells * Game.Pool.CellSize / 2 + 8 -- 8 studs de margem
+		inPool = math.abs(lx) <= half and math.abs(lz) <= half
+	end
 	-- Proximidade das bolinhas (0..1): liga o som do aspirador quando o jogador CHEGA
 	-- PERTO, antes de sugar a primeira. 1 em cima das bolinhas, 0 na borda do alcance de
 	-- coleta + 6 studs de margem. Só dentro da própria piscina (Y < 20 e dentro da grade);
@@ -440,7 +453,7 @@ local function step(player: Player, state: GameRules.State, dt: number)
 			-- Amostras de troca (v0.19.0): só a coleta manual dá amostra — pet
 			-- ajudante e Coletor Automático não.
 			if mutated then
-				TradeRules.grantSamples(state.samples, mutated, random)
+				Trade.grantSamples(state.samples, mutated, random)
 			end
 			-- Índice de coleção (v0.19.0): coletar da célula mutada descobre a variante.
 			if top and Index and state.index then
@@ -499,6 +512,7 @@ local function step(player: Player, state: GameRules.State, dt: number)
 
 	player:SetAttribute("Sucking", sucking) -- os clientes ligam o redemoinho do sugador
 	player:SetAttribute("VacuumNear", vacuumNear) -- 0..1: o som do aspirador liga por perto
+	player:SetAttribute("InPool", inPool) -- o sugador só aparece dentro/perto da própria piscina
 
 	-- o que ficou alto demais escorre para o buraco, no jeito de cada tema
 	local flow = Rules.theme(state.phase).Flow
@@ -920,7 +934,13 @@ function GameService.Start()
 	while true do
 		local dt = math.min(task.wait(Game.Server.TickSeconds), 0.5)
 		for player, state in states do
-			step(player, state, dt)
+			-- Um erro num tick não pode matar o loop do jogo inteiro (v0.19.2):
+			-- registra e continua. Sem isso, um único erro travava a coleta de
+			-- todo o servidor para sempre.
+			local ok, err = pcall(step, player, state, dt)
+			if not ok then
+				log:error(string.format("tick falhou para %s: %s", player.DisplayName, tostring(err)))
+			end
 		end
 		sinceSummary += dt
 		if sinceSummary >= Game.Server.SummarySeconds then
