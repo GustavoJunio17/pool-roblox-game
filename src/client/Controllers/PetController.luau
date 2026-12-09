@@ -253,7 +253,8 @@ local function collectionPage(page: Frame): (any) -> ()
 			Net.FireServer("EquipPet", selected, true)
 		end
 	end)
-	local fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.gold, function()
+	local fuse
+	fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.gold, function()
 		if selected then
 			UI.flash(fuse)
 			Net.FireServer("FusePet", selected)
@@ -294,7 +295,8 @@ local function collectionPage(page: Frame): (any) -> ()
 		end
 		giftWindow.open()
 	end
-	local gift = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.purple, function()
+	local gift
+	gift = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.purple, function()
 		if selected then
 			UI.flash(gift)
 			openGiftPicker()
@@ -447,7 +449,8 @@ local function eggsPage(page: Frame): (any) -> ()
 			chance.Text = option.Chance .. "%"
 			UI.fitText(chance, 11)
 		end
-		local buy = UI.button(card, UDim2.new(1, -20, 0, 46), UDim2.new(0, 10, 1, -56), C.green, function()
+		local buy
+		buy = UI.button(card, UDim2.new(1, -20, 0, 46), UDim2.new(0, 10, 1, -56), C.green, function()
 			UI.pulse(card)
 			UI.flash(buy)
 			Net.FireServer("HatchEgg", egg.Id)

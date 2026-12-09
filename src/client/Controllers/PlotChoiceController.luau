@@ -151,7 +151,8 @@ for i = 1, Game.Server.Plots do
 	state.TextXAlignment = Enum.TextXAlignment.Left
 	local owner = UI.label(card, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 62), 15, C.muted, UI.Body)
 	owner.TextXAlignment = Enum.TextXAlignment.Left
-	local button = UI.button(card, UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 1, -44), C.blue, function()
+	local button
+	button = UI.button(card, UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 1, -44), C.blue, function()
 		local mode = cards[i].mode
 		if mode == "visit" then
 			UI.flash(button)

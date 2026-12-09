@@ -100,14 +100,16 @@ function SeasonPassController.Start()
 		local premiumLabel = UI.label(row, UDim2.new(0, 150, 0, 24), UDim2.fromOffset(80, 30), 14, C.gold)
 		premiumLabel.TextXAlignment = Enum.TextXAlignment.Left
 		UI.fitText(premiumLabel, 11)
-		local freeClaim = UI.button(row, UDim2.fromOffset(86, 34), UDim2.new(1, -326, 0, 11), C.gray, function()
+		local freeClaim
+		freeClaim = UI.button(row, UDim2.fromOffset(86, 34), UDim2.new(1, -326, 0, 11), C.gray, function()
 			UI.pulse(row)
 			UI.flash(freeClaim)
 			Net.FireServer(REMOTE_CLAIM, i, "free")
 		end)
 		freeClaim.TextSize = 14
 		UI.fitText(freeClaim, 10)
-		local premiumClaim = UI.button(row, UDim2.fromOffset(86, 34), UDim2.new(1, -232, 0, 11), C.gray, function()
+		local premiumClaim
+		premiumClaim = UI.button(row, UDim2.fromOffset(86, 34), UDim2.new(1, -232, 0, 11), C.gray, function()
 			UI.pulse(row)
 			UI.flash(premiumClaim)
 			Net.FireServer(REMOTE_CLAIM, i, "premium")

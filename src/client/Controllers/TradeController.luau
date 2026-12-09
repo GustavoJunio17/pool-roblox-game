@@ -64,7 +64,8 @@ local function tradeWindow()
 	addLabel.Text = "Adicionar dos seus itens (toque para oferecer):"
 	UI.fitText(addLabel, 11)
 	local addScroll = UI.scroll(sessionView, UDim2.new(1, 0, 1, -232), UDim2.fromOffset(0, 184))
-	local confirmButton = UI.button(sessionView, UDim2.new(0.5, -6, 0, 40), UDim2.new(0, 0, 1, -44), C.green, function()
+	local confirmButton
+	confirmButton = UI.button(sessionView, UDim2.new(0.5, -6, 0, 40), UDim2.new(0, 0, 1, -44), C.green, function()
 		if session then
 			UI.flash(confirmButton)
 			Net.FireServer("TradeConfirm", session.id)
