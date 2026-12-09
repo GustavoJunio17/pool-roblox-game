@@ -324,3 +324,30 @@
   depois (`x = UI.button(...)`). Auditoria: os demais `UI.button` não se
   referenciam no próprio callback e estão certos — inclusive o `equip` do Pet,
   cujo `Activated:Connect` vem numa linha separada, depois da atribuição.
+
+- **D-062** (v0.19.2) Coleta travando o jogo: na primeira coleta de qualquer
+  jogador, o `GameService` chamava `TradeRules.grantSamples(state.samples,
+  mutated, random)` — mas `grantSamples` é método da instância que
+  `TradeRules.new(config)` devolve, não do módulo (o módulo só tem `DEFAULTS`
+  e `new`); o `TradeService` já fazia certo (`local Trade =
+  TradeRules.new(Game)`). O erro ("attempt to call a nil value", GameService:443)
+  matava o `while true` do `Start`, então a coleta — e todo o resto do jogo —
+  parava para sempre. Como `mutated` é sempre uma tabela (vazia quando não há
+  mutação), o erro disparava na primeira coleta, mutada ou não. Correção:
+  `local Trade = TradeRules.new(Game)` no topo do `GameService` e
+  `Trade.grantSamples(...)` no tick; e cada `step` passou a rodar em `pcall`
+  com `log:error`, para um erro isolado num tick não derrubar o loop inteiro
+  nem travar os outros jogadores. Também corrigida a anotação do 4º retorno de
+  `R.collect`: `{ [number]: string }?` → `{ [string]: number }?` (variante →
+  quantidade, como `PoolRules.collect` devolve). Achado na validação no Studio
+  (9 dez 2026): jogador na piscina de treino, do lado das bolinhas, sem sugar
+  nada, com `[ERROR][Bootstrap] Server: Start falhou em GameService` no Output.
+
+  O mesmo bug travava o som de sucção ligado (os atributos "Sucking" e
+  "VacuumNear" congelavam no último valor) e o sugador ficava visível o tempo
+  todo: o `VacuumController` mostrava o modelo sempre que o personagem estava a
+  menos de 160 studs da câmera, sem checar a piscina. Agora o servidor põe um
+  atributo "InPool" (dentro da grade da própria piscina, com 8 studs de margem)
+  e o controlador esconde o sugador fora dele — vale para o próprio jogador e
+  para os outros. O som já era ligado só por "Sucking"/"VacuumNear", que o
+  servidor zera fora da piscina; com o tick vivo, ele desliga em ~0,5 s ao sair.
