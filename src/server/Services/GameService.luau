@@ -102,6 +102,8 @@ local function sendState(player: Player, state: GameRules.State)
 		owned = state.owned,
 		skin = state.skin,
 		trail = state.trail,
+		decorations = state.decorations,
+		charm = Rules.charmPercent(state),
 		statues = state.statues,
 		pedestals = state.pedestals,
 		statueSlots = Rules.statueSlots(state),
@@ -127,6 +129,9 @@ local function sendPool(player: Player, state: GameRules.State)
 		-- a profundidade é a do TAMANHO da piscina, não a da fase: a piscina de treino
 		-- (200 itens) é rasa, a fase 1 normal é funda (v0.18.0)
 		PlotService.SetPool(index, state.pool.shape, state.pool.cells, Rules.poolDepthFor(state.pool.total, state.phase, state.rebirths))
+		-- Enfeites do lote (v0.21.0): o tema pode ter mudado com a fase, então as
+		-- bolinhas decorativas da mini-piscina e do spa são refeitas junto.
+		PlotService.SetDecor(index, state.decorations, Rules.theme(state.phase).Colors)
 	end
 	Net.FireClient("PoolFull", player, {
 		plot = index,
@@ -847,6 +852,27 @@ function GameService.Init()
 		end
 		local ok, reason = Rules.Meta.useCosmetic(state, id)
 		return if ok then "Cosmetic" else reason
+	end)
+
+	-- Enfeite do lote (v0.21.0): compra com moedas, soma Charme e aparece no lote
+	-- na hora. O aviso leva o nome do item ("Enfeite comprado: Fogueira!").
+	action("BuyDecoration", function(player, state, id: any)
+		if type(id) ~= "string" then
+			return nil
+		end
+		local def = Rules.Meta.decorDef(id)
+		if not def then
+			return "Unknown"
+		end
+		local ok, reason = Rules.Meta.buyDecoration(state, id)
+		if not ok then
+			return reason
+		end
+		local index = PlotService.IndexOf(player)
+		if index then
+			PlotService.SetDecor(index, state.decorations, Rules.theme(state.phase).Colors)
+		end
+		return "Decorated", def.Name
 	end)
 
 	local function statueKey(value: any): string?

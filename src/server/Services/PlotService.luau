@@ -73,6 +73,29 @@ local function label(adornee: BasePart, text: string, offset: number, width: num
 end
 
 local pitModels: { Model } = {}
+local decorModels: { Model } = {}
+
+-- Reconstrói o deck e os enfeites compráveis do lote (v0.21.0, ver D-065). O deck
+-- mora aqui (não no buildPlot) porque o deck ampliado é um item comprável: quando
+-- o jogador compra, só este modelo é refeito. `themeColors` são as cores RGB do
+-- tema atual, para as bolinhas da mini-piscina e do spa; sem elas, cai no padrão.
+local function buildDecor(index: number, owned: { [string]: boolean }, themeColors: { { number } }?)
+	local decor = decorModels[index]
+	if not decor then
+		return
+	end
+	decor:ClearAllChildren()
+	local plot = Layout.plot(Game, index)
+	local spots = Layout.decorSpots(Game, index)
+	Scenery.decor(decor, plot, MAX_HALF, ENTRANCE, spots, owned, themeColors, index)
+end
+
+-- Reconstroi o deck e os enfeites do lote. Sem efeito antes de o lote existir.
+function PlotService.SetDecor(index: number, owned: { [string]: boolean }, themeColors: { { number } }?)
+	if decorModels[index] then
+		buildDecor(index, owned, themeColors)
+	end
+end
 
 -- O buraco segue o formato da fase: o fundo móvel fica na profundidade da fase, as paredes
 -- externas ficam na borda da grade, e as células INATIVAS da máscara viram colunas sólidas de
@@ -244,7 +267,14 @@ local function buildPlot(folder: Folder, index: number)
 	end
 	label(pad, "VENDER", 13, 8)
 
-	Scenery.deck(model, plot.x, plot.z, plot.front, half, ENTRANCE, plot.sellZ)
+	-- o deck e os enfeites moram no modelo Decor (ver buildDecor): o deck ampliado
+	-- é comprável, então o deck é refeito a cada compra, não só na criação do lote
+	local decor = Instance.new("Model")
+	decor.Name = "Decor"
+	decor.Parent = model
+	decorModels[index] = decor
+	buildDecor(index, {}, nil)
+
 	Scenery.stall(model, plot.sellX, plot.sellZ, padSize)
 	Scenery.plot(model, index, plot.x, plot.z, plot.front, half)
 
