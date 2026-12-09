@@ -104,7 +104,7 @@ local cosmetics: { Cosmetic } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.17.2" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.18.0" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
@@ -133,10 +133,50 @@ return {
 	},
 
 	Rebirth = {
-		BasePhase = 5, -- fase necessária para o 1º rebirth
+		BasePhase = 3, -- fase necessária para o 1º rebirth (era 5; v0.18.0)
 		PhaseStep = 2, -- quanto a exigência sobe por rebirth
 		ValueBonus = 0.5, -- +50% de moedas por rebirth
 		SpeedBonus = 0.25, -- +25% de coleta por rebirth
+		-- Desbloqueios por rebirth (v0.18.0): cada rebirth dá algo NOVO além dos
+		-- +50%/+25% — não só número maior. Pedestal e PetSlot alternam; o
+		-- Coletor Automático chega no 3º e melhora 5pp por rebirth depois dele.
+		AutoCollector = { AtRebirth = 3, Base = 0.10, Step = 0.05, Cap = 0.25 },
+		PedestalAt = { 1, 4 }, -- rebirths que dão +1 pedestal de estátua
+		PetSlotAt = { 2, 5 }, -- rebirths que dão +1 vaga de pet
+	},
+
+	-- Primeiros 10 minutos (v0.18.0): quem nunca jogou começa numa piscina de
+	-- treino com poucos itens, para a primeira venda, o primeiro upgrade e a
+	-- primeira limpeza caberem no primeiro minuto. A piscina de treino não dá
+	-- medalha nem recorde, e ao limpá-la a piscina vira a fase 1 normal (8 mil).
+	Tutorial = {
+		PoolItems = 200, -- bolinhas da piscina de treino
+		StarterEgg = "Praia", -- ovo grátis na primeira venda (sorteio grátis, nunca pago)
+	},
+
+	-- Mutações das bolinhas (v0.18.0): variantes raras que multiplicam o VALOR de
+	-- venda do item, nunca a contagem (1 item continua sendo 1 item). Chance = por
+	-- célula ao criar a piscina; Festiva não nasce sozinha (Chance 0): só o
+	-- evento aplica. Uma coleta com bastante valor mutado anuncia para o servidor.
+	Mutations = {
+		Variants = {
+			{ Id = "Dourada", Chance = 0.01, Mult = 10, Color = { 255, 205, 40 } },
+			{ Id = "Arco-íris", Chance = 0.002, Mult = 50, Color = { 255, 90, 200 } },
+			{ Id = "Festiva", Chance = 0, Mult = 3, Color = { 120, 220, 255 } },
+		},
+		MaxCells = 12, -- teto de células mutadas por piscina
+		RespawnSeconds = 45, -- uma célula nova mutada por piscina a cada 45 s
+		EventRespawnSeconds = 20, -- durante evento, mais rápido
+		EventCells = 2, -- células Festiva que cada evento aplica ao começar
+		JackpotValue = 1000, -- valor mutado numa só coleta (x o valor do item da fase) que anuncia para o servidor
+	},
+
+	-- Amigos no mesmo servidor (v0.18.0): cada amigo dá +10% de moedas na venda,
+	-- até +40%. É bônus de graça para todo mundo (nada pago), então vale para o
+	-- ranking de tempo como os impulsos de gemas (ver D-027).
+	Friends = {
+		PerFriend = 0.10,
+		Cap = 0.40,
 	},
 
 	Competition = {
