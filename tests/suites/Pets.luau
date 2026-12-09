@@ -3,6 +3,7 @@
 local Config = require("../../src/shared/Config/Game")
 local GameRules = require("../../src/shared/Logic/GameRules")
 local PoolRules = require("../../src/shared/Logic/PoolRules")
+local PetAnimations = require("../../src/shared/Logic/PetAnimations")
 local PetRules = require("../../src/shared/Logic/PetRules")
 local MetaRules = require("../../src/shared/Logic/MetaRules")
 local StatueRules = require("../../src/shared/Logic/StatueRules")
@@ -126,5 +127,62 @@ return function(test: (string, () -> ()) -> ())
 		local bad = R.deserialize({ gems = -1, pets = { Hack = 5, ["Polvo:9"] = 1 }, equipped = { "Hack:0" },
 			rares = { { cell = 9999, kind = "Gem" }, 3 } })
 		assert(bad.gems == 0 and next(bad.pets) == nil and #bad.equipped == 0 and #bad.rares == 0)
+	end)
+
+	test("cada pet tem animação própria, diferente das outras espécies", function()
+		local ids = PetAnimations.list()
+		assert(#ids == 9, "9 pets")
+		for _, pet in Config.Pets.List do
+			assert(table.find(ids, pet.Id) ~= nil, pet.Id)
+		end
+		-- perfis distintos: nenhum par repete todos os parâmetros
+		for i = 1, #ids do
+			for j = i + 1, #ids do
+				local a = PetAnimations.profile(ids[i])
+				local b = PetAnimations.profile(ids[j])
+				assert(a.bobAmp ~= b.bobAmp or a.bobHz ~= b.bobHz or a.swayAmp ~= b.swayAmp
+					or a.rollAmp ~= b.rollAmp or a.yawAmp ~= b.yawAmp or a.hover ~= b.hover
+					or a.divePitch ~= b.divePitch or a.trickPeriod ~= b.trickPeriod,
+					ids[i] .. " igual a " .. ids[j])
+			end
+		end
+		-- a pose no mesmo instante difere entre espécies, e é determinística
+		local seen: { [string]: boolean } = {}
+		for _, id in ids do
+			local pose = PetAnimations.pose(id, 1.23, 1)
+			local key = string.format("%.4f,%.4f,%.4f", pose.x, pose.y, pose.roll)
+			assert(not seen[key], id .. " com pose igual a outra espécie")
+			seen[key] = true
+			local again = PetAnimations.pose(id, 1.23, 1)
+			assert(again.x == pose.x and again.y == pose.y and again.roll == pose.roll)
+		end
+		-- marcas da espécie: dragão voa alto, foca quica, tartaruga quase não balança
+		assert(PetAnimations.profile("Dragão").hover > 0.5)
+		assert(PetAnimations.profile("Foca").bounce)
+		assert(PetAnimations.profile("Tartaruga").bobAmp < 0.1)
+		assert(PetAnimations.profile("Peixinho").yawAmp > 15, "peixe balança o rabo")
+		assert(PetAnimations.profile("Caranguejo").swayAmp > 0.4, "caranguejo anda de lado")
+	end)
+
+	test("mergulho e truque são da espécie e variam no tempo", function()
+		-- foca mergulha de barriga (-70) e baleia em arco profundo; tartaruga devagar
+		assert(PetAnimations.dive("Foca", 0).pitch < PetAnimations.dive("Tartaruga", 0).pitch)
+		assert(PetAnimations.dive("Baleia", 0).pitch < PetAnimations.dive("Peixinho", 0).pitch)
+		-- o giro do mergulho cresce com a idade (polvo gira a jato)
+		assert(PetAnimations.dive("Polvo", 0.5).yaw > PetAnimations.dive("Polvo", 0).yaw)
+		-- truque é periódico: fora da janela é 0, dentro é > 0 em algum instante
+		local found = false
+		for k = 0, 120 do
+			if PetAnimations.trickProgress("Patinho", k * 0.1, 1) > 0 then
+				found = true
+				break
+			end
+		end
+		assert(found, "patinho nunca faz o truque")
+		assert(PetAnimations.trickProgress("Patinho", 0, 1) == 0 or PetAnimations.trickProgress("Patinho", 20, 1) == 0)
+		-- amplitude 0 zera a oscilação mas mantém o hover do dragão
+		local still = PetAnimations.pose("Dragão", 1, 1, 0)
+		assert(still.x == 0 and still.y == PetAnimations.profile("Dragão").hover)
+		assert(PetAnimations.profile("Dragão").hover > 0)
 	end)
 end
