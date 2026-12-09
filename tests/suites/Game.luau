@@ -57,7 +57,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("coletar enche a mochila até o limite e vender paga", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		for i = 0, 200 do
 			R.collect(s, (i % 14) * 3 - 20, 0, 0.2)
 		end
@@ -98,9 +98,15 @@ return function(test: (string, () -> ()) -> ())
 		assert(R.tryAdvance(s) == nil)
 		local shape = s.pool.shape
 		assert(shape == "Quadrada", "a fase 1 é sempre Quadrada")
+		-- a primeira limpeza é a da piscina de treino (v0.18.0): não passa de fase, vira a fase 1 normal
+		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
+		local tutorial = R.tryAdvance(s)
+		assert(tutorial and tutorial.tutorial and tutorial.bonus > 0 and s.phase == 1)
+		assert(s.pool.remaining == R.phaseItems(1))
+		assert(s.pool.shape == shape, "a fase 1 continua Quadrada depois da treino")
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total, true)
 		local clear = R.tryAdvance(s)
-		assert(clear and clear.bonus > 0 and s.phase == 2)
+		assert(clear and not clear.tutorial and clear.bonus > 0 and s.phase == 2)
 		assert(s.pool.remaining == R.phaseItems(2))
 		assert(s.pool.shape == shape, "a fase 2 repete o formato da fase 1")
 		assert(s.pool.cells == PoolShapes.gridSizeForPhase(2))
@@ -111,7 +117,7 @@ return function(test: (string, () -> ()) -> ())
 	end)
 
 	test("o ímã permite terminar a piscina parado", function()
-		local s = R.newState()
+		local s = R.newState(true) -- fase 1 cheia (sem a piscina de treino)
 		PoolRules.collect(s.pool, 0, 0, 0, s.pool.total - 20, true)
 		-- a fase 1 é Quadrada cheia: o centro (0,0) é ativo, então o ímã puxa do meio
 		local x, z = PoolRules.cellCenter(s.pool, s.pool.active[1])
