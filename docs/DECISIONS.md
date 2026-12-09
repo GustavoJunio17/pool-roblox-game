@@ -351,3 +351,39 @@
   e o controlador esconde o sugador fora dele — vale para o próprio jogador e
   para os outros. O som já era ligado só por "Sucking"/"VacuumNear", que o
   servidor zera fora da piscina; com o tick vivo, ele desliga em ~0,5 s ao sair.
+
+- **D-063** (v0.19.3) Configuração de tipos de vez: o `check.ps1` falhava na
+  análise de tipos mesmo sem erro no código — duas causas. (1) O
+  `globalTypes.d.luau` da máquina (`C:\Tools\luau-lsp\...`) estava
+  desatualizado/incompleto: faltavam tipos do Roblox (`Player`, `Instance`,
+  `RBXScriptConnection`) e globais (`task`, `warn`). O luau-lsp não embute os
+  tipos do Roblox; sem `--definitions` ele reclama até de `game`. Correção: o
+  arquivo atual do upstream (luau-lsp 1.70.1) agora vive no repo em
+  `tools/globalTypes.d.luau` (cópia exata, sem cabeçalho — a primeira linha
+  `--#METADATA#` tem que continuar sendo a primeira) e o `check.ps1` aponta
+  para ele (`$PSScriptRoot\tools\globalTypes.d.luau`). Ao atualizar o
+  luau-lsp, atualizar o arquivo junto. (2) Por baixo havia 96 diagnósticos
+  reais no modo estrito (o `check.ps1` reprova qualquer saída que não comece
+  com `[INFO]`/`[WARN]`, incluindo `DeprecatedApi` e `LocalUnused`). Correções:
+  requires cíclicos DataService↔GameService↔SeasonPassService com `:: any`
+  (o ciclo já era reconhecido nos comentários; `export type` não resolve — o
+  `export` da mensagem é do beta de modularidade do Luau, que não deve ser
+  adotado); anotações de inferência de tabela em `Game`, `SeasonPass`,
+  `ZoneMechanics` e `PoolRules` (o verificador infere a tabela pela primeira
+  entrada); `TradeService` guarda `number?` antes de indexar a sessão;
+  `TradeRules` estreita o `kind` da oferta; `GameService` usa
+  `IsFriendsWithAsync` e o `pcall` do tick devolve `nil`; no cliente,
+  `TOAST_ICONS` virou estrutura `{ kind, color }`, `UIScale` /
+  `UITextSizeConstraint` / `Frame` criados em local novo e usados por cast
+  (atribuir dentro de `if not x` não estreita o `x` depois do bloco), e o
+  `string.gsub` dentro de `string.format` vai entre parênteses — o `gsub`
+  devolve 2 valores e o segundo virava 3º argumento do `format`. Dois bugs
+  reais achados pelo verificador: `floating` em `EffectsController` era
+  declarado depois dos `burst*` que o chamam, então em jogo a chamada
+  resolvia para o global `nil` e quebrava qualquer comemoração (movido para
+  antes do primeiro uso); o Tesouro em `StatueModels` passava
+  `Enum.Material.WoodPlanks` como 6º argumento de `blob` (que esperava
+  `CFrame?`), e em jogo o `CFrame * Enum` quebraria ao montar a estátua (o
+  `blob` ganhou o parâmetro `material` e repassa para `Shapes.oval`).
+  Verificação no Linux com luau-lsp 1.70.1 e rojo 7.7.1: 215 testes, 0 falhas;
+  análise 0 diagnósticos; `rojo build` gera o `.rbxl`.
