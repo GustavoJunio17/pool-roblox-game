@@ -152,3 +152,64 @@
   apertado; Prata e Bronze acompanham (4,5 min e 7 min). Os limites são inclusivos
   (`segundos <= limite`). Testes de medalha atualizados em `tests/suites/Competition.luau`,
   incluindo os limites exatos.
+
+- **D-053** (v0.18.0, P0-1) Primeiros 10 minutos: piscina de treino em vez de encolher a
+  fase 1. A fase 1 continua com 8 mil bolinhas (a escada de fases, os recordes e a
+  simulação não mudam); quem nunca jogou começa numa piscina de treino de 200 bolinhas,
+  concentradas nas 6x6 células centrais (`PoolRules.concentrate`), rasa (1 camada,
+  Quadrada, grade 28) e com o jogador nascendo virado para as bolinhas. Limpar a piscina
+  de treino paga o bônus normal de limpeza (50 moedas na fase 1) e enche a piscina de
+  verdade, mas não avança a fase, não dá medalha, recorde nem estátua e não é reportado
+  à competição (`Clear.tutorial`). Na primeira venda o jogador ganha um ovo da Praia de
+  graça (`grantStarterPet`): garantido, sem custo e sem sorteio pago — o ovo é aberto na
+  hora e o pet equipa se houver vaga. Saves antigos de quem já jogou não passam pela
+  piscina de treino (só saves novos), e o rebirth nunca volta para ela. O tutorial
+  existente (passos 1-4) não mudou: com a mochila de 150 e ~24 itens/s, a primeira venda
+  chega em ~6 s e o primeiro upgrade (Coletor nível 1, 40 moedas) cabe na primeira
+  mochila. Ritmo novo na simulação de economia: piscina de treino em ~12 s, fase 1 em
+  ~2,3 min, 1º rebirth em ~4,8 min (era ~10 min).
+
+- **D-054** (v0.18.0, P0-2) Mutações e jackpot. A mutação é uma propriedade da CÉLULA da
+  grade, não da bolinha: enquanto a célula tem itens, tudo que se coleta dela vale o
+  multiplicador; quando esvazia, a mutação some (o servidor remove em `PoolRules.collect`
+  e o cliente espelha em `PoolController.onDelta`, para os itens que escorrerem de volta
+  não virarem ouro). Dourada: 1% das células ao criar a piscina, venda x10. Arco-íris:
+  0,2%, venda x50. Festiva: só em eventos, x3 (2 células por evento). A cada 45 s nasce
+  1 mutação nova por piscina (20 s durante eventos, máx. 12 células mutadas). Uma coleta
+  de célula mutada que vale 1.000 ou mais (vezes o valor do item da fase) é o jackpot:
+  anúncio para todo o servidor com efeito (`Notice "Jackpot"`). Mutações multiplicam o
+  VALOR de venda, nunca a contagem — a regra de contagem real (D-015) continua intacta.
+  O módulo é puro (`Logic/Mutations.luau`), injetado em `GameRules` como os outros, e
+  as mutações são salvas no perfil (até 12 entradas, com validação ao carregar).
+
+- **D-055** (v0.18.0, P0-3) Social: visitar, presentear e bônus de amigos — sem roubo no
+  lançamento. Visitar: no menu de escolha de piscina, lotes ocupados mostram VISITAR
+  para quem já tem lote; o servidor teleporta o visitante para o spawn do lote do outro,
+  de frente para o poço (`PlotService.TeleportVisit`), sem mudar o RespawnLocation dele.
+  A piscina do visitante continua funcionando (os pets coletam de longe); coletar de
+  novo exige voltar, porque a coleta manual usa as coordenadas da própria piscina — não
+  há exploit de coletar na piscina alheia. Presentear: o pet selecionado vai para outro
+  jogador do servidor (com XP, desequipa se estava equipado; 1 presente a cada 10 s por
+  jogador; `Logic/SocialRules.giftPet`). Não há presente de bolinha: bolinhas não saem
+  da piscina (não existe inventário de bolinha). Roubo de bolinha não existe no
+  lançamento — num jogo de velocidade de limpeza, roubar é griefing direto; um evento
+  de "splash" com roubo opcional pode ser testado depois. Bônus de amigos: +10% de
+  moedas por amigo no mesmo servidor, teto +40% (4 amigos); conta para o ranking de
+  tempo como os impulsos de gemas (disponível para todo mundo, sem compra), não como
+  os passes (D-017). A contagem de amigos é só da sessão (não salva) e é recalculada
+  na entrada e na saída de jogadores.
+
+- **D-056** (v0.18.0, P0-5) Rebirth na fase 3 com desbloqueio a cada rebirth. BasePhase 5
+  -> 3 (depois +2 por rebirth: 3, 5, 7...). Cada rebirth dá um desbloqueio novo,
+  configurável em `Game.Rebirth`: pedestal de estátua no 1º e no 4º (o jardim tem 8
+  lugares, então o pedestal do 4º não aparece para quem já tem o passe Colecionador —
+  nesse caso o Coletor Automático preenche a lista, então todo rebirth tem algo
+  visível), vaga de pet no 2º e no 5º, Coletor Automático no 3º (10% da taxa do jogador,
+  passivo mesmo longe da piscina, +5 pp por rebirth depois, teto 25%). O número de
+  rebirths aparece como status no HUD, na placa da piscina e no aviso de rebirth, junto
+  com o desbloqueio. A partir do 7º rebirth não há desbloqueio novo na lista (pedestais
+  e vagas esgotados, coletor no teto) — os bônus de +50%/+25% continuam sendo a mudança
+  visível; um desbloqueio novo para rebirths altos (novo tema, nova zona) ainda não foi
+  decidido. Detalhe: com 6 vagas de pet (3 + passe + 2 rebirths), o 6º pet divide a
+  posição de seguimento do 1º (`PetController` usa `SLOTS[i] or SLOTS[1]`) — sobreposição
+  cosmética, sem erro.

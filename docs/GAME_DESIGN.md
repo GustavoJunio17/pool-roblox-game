@@ -8,6 +8,39 @@ piscina para passar de fase, faz rebirth e coleciona estátuas no jardim.
 Entrar na própria piscina → coleta automática ao redor (começa em 6 bolinhas por vez) → mochila enche → ir à área de venda → comprar
 upgrades → limpar a piscina (bônus, próxima fase) → rebirth.
 
+## Primeiros 10 minutos (v0.18.0)
+Quem entra pela primeira vez não começa na piscina de 8 mil bolinhas: começa numa piscina de
+treino de 200 bolinhas, concentradas no meio do poço, rasa (1 camada), Quadrada. Limpar a
+piscina de treino paga o bônus normal de limpeza (50 moedas na fase 1) e enche a piscina de
+verdade (8 mil); não dá medalha, recorde nem estátua e não conta para a competição. O jogador
+nasce virado para as bolinhas e o tutorial já existente aponta para a piscina e depois para a
+área de venda. Na primeira venda ele ganha um ovo da Praia de graça (não é compra nem sorteio
+pago: o ovo é garantido) e o pet que nascer dele já equipa se houver vaga. Saves antigos de
+quem já jogou não passam pela piscina de treino, e o rebirth nunca volta para ela.
+
+## Mutações e jackpot (v0.18.0)
+Algumas células da piscina nascem mutadas: Dourada (1% das células, venda x10) e Arco-íris
+(0,2%, venda x50). A mutação é da célula, não da bolinha: tudo que se coleta daquela célula
+vale o multiplicador, e quando a célula esvazia a mutação some. A cada 45 s nasce 1 mutação
+nova por piscina (20 s durante eventos, até 12 células mutadas). Durante eventos, 2 células
+ganham a variante Festiva (x3). Uma coleta de uma célula mutada que vale 1.000 ou mais (vezes
+o valor do item da fase) é anunciada para todo o servidor com efeito — o jackpot. Mutações
+multiplicam o VALOR de venda, nunca a contagem: 1 item coletado continua sendo 1 item na
+mochila e na venda.
+
+## Social: visitar, presentear e bônus de amigos (v0.18.0)
+As 8 piscinas do servidor deixam de ser 8 jogos solo: no menu de escolha de piscina, os lotes
+ocupados mostram VISITAR para quem já tem lote — o jogador é teleportado para a piscina do
+outro, de frente para o poço dela, e pode olhar a piscina e o jardim. A própria piscina
+continua funcionando enquanto ele visita (os pets coletam de longe); para coletar de novo é
+preciso voltar ("Voltar à minha piscina"). Na janela de Pets há Presentear: manda o pet
+selecionado para outro jogador do servidor (com XP, desequipa se estava equipado; 1 presente
+a cada 10 s por jogador). Não há presente de bolinha (bolinhas não saem da piscina) nem roubo:
+roubar bolinha de outro jogador não existe no lançamento — um evento de "splash" com roubo
+opcional pode ser testado depois (D-055). Amigos no mesmo servidor dão +10% de moedas por
+amigo, até +40% (4 amigos). O bônus de amigos vale para o ranking de tempo como os impulsos
+de gemas: está disponível para todo mundo, sem compra.
+
 ## Competição
 Cada jogador tem a sua piscina, lado a lado (decisão do dono do projeto). Disputa pelo placar do servidor
 (Rebirths, Fase, total coletado) e pelas placas sobre cada piscina mostrando o % limpo.
@@ -51,14 +84,22 @@ coletam sozinhos e/ou aumentam a venda. Gemas e pets não zeram no rebirth.
 | Alcance | raio de coleta |
 | Tênis | velocidade |
 
-## Rebirth
-Exige fase 5 (+2 a cada rebirth). Zera moedas, upgrades e fase. Dá +50% de moedas e +25% de coleta.
+## Rebirth (v0.18.0)
+Exige fase 3 (+2 a cada rebirth: 3, 5, 7...). Zera moedas, upgrades e fase. Dá +50% de moedas
+e +25% de coleta — e, a cada rebirth, um desbloqueio novo: pedestal de estátua no 1º e no 4º
+(máx. 8 pedestais no jardim), vaga de pet no 2º e no 5º, e o Coletor Automático no 3º (coleta
+sozinho 10% da sua taxa, +5 pp por rebirth depois, teto 25%). O número de rebirths aparece no
+HUD, na placa da piscina e no aviso de rebirth, junto com o que foi desbloqueado. Gemas, pets
+e estátuas não zeram. A partir do 7º rebirth não há desbloqueio novo na lista — os bônus de
++50%/+25% continuam sendo a mudança visível; um desbloqueio novo para rebirths altos ainda
+não foi decidido (ver D-056).
 
 ## Ritmo (simulação de jogador ativo, não validado com pessoas)
-Fase 1 em ~2,4 min; fases 2-4 em 2,4 / 2,5 / 3,3 min; primeiro rebirth em ~10 min (10,5 min na
-simulação de economia, 8,6 min na de progresso). Em 180 min de jogo ativo: 4 rebirths, 563 gemas,
-56 ovos, 21 estátuas. A simulação não conta o tempo de subir do poço, então o real deve ser mais
-lento. Medalha de ouro (3 min) é apertada na 1ª piscina (2,4 min na simulação, sem contar a
+Piscina de treino em ~12 s; primeiro ovo (grátis, na 1ª venda) em ~36 s; fase 1 em ~2,3 min;
+primeiro rebirth em ~4-5 min (4,8 min na simulação de economia, 3,7 min na de progresso),
+segundo em ~8-12 min, terceiro em ~17-28 min. Em 180 min de jogo ativo: 6 rebirths, 747 gemas,
+74 ovos, 32 estátuas. A simulação não conta o tempo de subir do poço, então o real deve ser mais
+lento. Medalha de ouro (3 min) é apertada na 1ª piscina (2,3 min na simulação, sem contar a
 subida do poço) e passa a valer mesmo nas fases seguintes.
 
 ## Loja (Robux, compra única)

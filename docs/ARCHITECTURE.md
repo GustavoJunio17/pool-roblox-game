@@ -17,7 +17,8 @@ seguindo a máscara (células inativas viram colunas sólidas de grama) e move o
 
 ## Módulos
 - `shared/Config/Game` números de design
-- `shared/Logic` regras puras (PoolRules, GameRules, Layout, ProfileManager, SessionLock)
+- `shared/Logic` regras puras (PoolRules, GameRules, Layout, ProfileManager, SessionLock,
+  Mutations, SocialRules)
 - `server/Services` PlotService (mundo e terrenos), GameService (tick, compras), DataService (salvamento)
 - `server/Lib` BackpackModel (mochila visível)
 - `client/Controllers` Pool (bolinhas), Hud, Tutorial (faixa e seta), Audio, Effects
@@ -87,3 +88,26 @@ só então confirma. A regra de entrega (`GameRules.grantProduct`) é pura e tes
 - Terrenos maiores: `World.PlotSpacingX` 80 (era 72), `World.RowDistance` 56 (era 52); o jardim das
   estátuas ganhou terreno junto (fica atrás da piscina, dentro do lote).
 - Bolinhas menores no desenho (`PoolController`: DIAMETER 1.1, shift do slot 0.12, jitter ±0.08).
+
+## v0.18.0
+- `Logic/Mutations` (puro): mutação é uma propriedade da célula (`pool.mutations: { [cell]: variantId }`);
+  `collect` devolve o que foi coletado de células mutadas e remove a mutação quando a célula esvazia.
+  `GameRules` soma o valor extra em `carriedValue` e devolve o maior pull mutado para o jackpot.
+  O servidor re-põe mutações por timer (45 s, 20 s em evento) e aplica Festiva no início de eventos
+  (`CompetitionService.SetEventStartListener`); o cliente recebe o mapa em `PoolFull` e em
+  `PoolMutations` e pinta as células (bolinha Neon + enchimento na cor da variante).
+- `Logic/SocialRules` (puro): bônus de amigos (`friendsBonus`, +10% por amigo, teto +40%) e
+  `giftPet` (transfere o pet com XP, desequipa se estava equipado). `GameService` calcula os
+  amigos por `IsFriendsWith` (com pcall, só atualiza quem mudou) e guarda só na sessão
+  (`state.friends`, não salva). Visitar é teleporte (`PlotService.TeleportVisit`) com o
+  `visiting` no `State`; o `PlotChoiceController` mostra VISITAR nos lotes ocupados e o
+  `PetController` tem o botão Presentear com a lista de jogadores do servidor.
+- Piscina de treino: `GameRules.newState()` começa com 200 bolinhas concentradas no centro
+  (`PoolRules.concentrate`); limpar a piscina de treino (`Clear.tutorial`) paga o bônus e
+  enche a fase 1, sem medalha/recorde/estátua. O spawn olha para o poço (`PlotService.spawnCFrame`
+  com `CFrame.lookAt`) e o `State` ganha `tutorialPool`/`starterClaimed`. O ovo grátis é um
+  `grantStarterPet` puro (ovo da Praia garantido, sem custo).
+- Rebirth: `BasePhase` 3; desbloqueios em `Game.Rebirth` (pedestal no 1º/4º, vaga de pet no
+  2º/5º, Coletor Automático no 3º com 10% + 5 pp por rebirth, teto 25%). `R.rebirthUnlocks`
+  lista o que cada rebirth destrava (o pedestal comido pelo teto de 8 não aparece); o
+  auto-coletor reusa `passiveCollect` com `helperCollect` e acumula em `autoCarry`.
