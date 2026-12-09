@@ -309,3 +309,18 @@
   posiciona fica um pouco mais lento (as penalidades de tema valem na piscina
   toda e os bônus de formato só na zona); o ganho de jogar posicionado continua
   sem medir — vale playtest antes de calibrar.
+
+- **D-061** (v0.19.1) Botões que não funcionavam: em Luau, `local x =
+  UI.button(..., function() ... x ... end)` deixa o `x` valendo `nil` dentro do
+  callback — o local só entra em escopo depois da declaração, então o callback
+  captura um `x` que ainda não existe (confirmado com repro no Luau: fora do
+  callback o botão é a tabela, dentro é `nil`). Sintoma encontrado na validação
+  no Studio (9 dez 2026): clicar em ESCOLHER na escolha de piscina dava
+  "attempt to index nil with 'BackgroundColor3'" no `UI.flash` e o
+  `Net.FireServer("ClaimPlot")` nunca rodava, então o pedido ficava `pending`
+  para sempre. O mesmo padrão quebrava qualquer botão que usa `UI.flash` em si
+  mesmo. Correção em 14 botões de 8 telas (PlotChoice, Mission, Pet, Shop,
+  Statue, Upgrade, SeasonPass, Trade): declarar antes (`local x`) e atribuir
+  depois (`x = UI.button(...)`). Auditoria: os demais `UI.button` não se
+  referenciam no próprio callback e estão certos — inclusive o `equip` do Pet,
+  cujo `Activated:Connect` vem numa linha separada, depois da atribuição.
