@@ -35,6 +35,7 @@ local suites: { (test: (string, () -> ()) -> ()) -> () } = {
 	require("./suites/Index"),
 	require("./suites/SeasonPass"),
 	require("./suites/Pacing"),
+	require("./suites/Decor"),
 }
 
 for _, suite in suites do
