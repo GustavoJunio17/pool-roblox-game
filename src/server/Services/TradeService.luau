@@ -143,7 +143,10 @@ function TradeService.Init()
 
 	Net.OnServerEvent(REMOTE_ACCEPT, function(player: Player, rawId: any)
 		local id = Validate.integer(rawId, 1, MAX_SESSION_ID)
-		local session = id and sessions[id]
+		if not id then
+			return
+		end
+		local session = sessions[id]
 		if not session or session.status ~= "open" then
 			return
 		end
@@ -155,7 +158,10 @@ function TradeService.Init()
 
 	Net.OnServerEvent(REMOTE_DECLINE, function(player: Player, rawId: any)
 		local id = Validate.integer(rawId, 1, MAX_SESSION_ID)
-		local session = id and sessions[id]
+		if not id then
+			return
+		end
+		local session = sessions[id]
 		if not session or session.status ~= "open" then
 			return
 		end
@@ -167,7 +173,10 @@ function TradeService.Init()
 
 	Net.OnServerEvent(REMOTE_ADD, function(player: Player, rawId: any, rawKind: any, rawKey: any, rawN: any)
 		local id = Validate.integer(rawId, 1, MAX_SESSION_ID)
-		local session = id and sessions[id]
+		if not id then
+			return
+		end
+		local session = sessions[id]
 		local state = GameService.Get(player)
 		if not session or session.status ~= "open" or not state then
 			return
@@ -201,7 +210,10 @@ function TradeService.Init()
 
 	Net.OnServerEvent(REMOTE_REMOVE, function(player: Player, rawId: any, rawIndex: any)
 		local id = Validate.integer(rawId, 1, MAX_SESSION_ID)
-		local session = id and sessions[id]
+		if not id then
+			return
+		end
+		local session = sessions[id]
 		if not session or session.status ~= "open" then
 			return
 		end
@@ -221,7 +233,10 @@ function TradeService.Init()
 
 	Net.OnServerEvent(REMOTE_CONFIRM, function(player: Player, rawId: any)
 		local id = Validate.integer(rawId, 1, MAX_SESSION_ID)
-		local session = id and sessions[id]
+		if not id then
+			return
+		end
+		local session = sessions[id]
 		if not session or session.status ~= "open" then
 			return
 		end
@@ -274,7 +289,10 @@ function TradeService.Init()
 
 	Net.OnServerEvent(REMOTE_CANCEL, function(player: Player, rawId: any)
 		local id = Validate.integer(rawId, 1, MAX_SESSION_ID)
-		local session = id and sessions[id]
+		if not id then
+			return
+		end
+		local session = sessions[id]
 		if not session or session.status ~= "open" then
 			return
 		end

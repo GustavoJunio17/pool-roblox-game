@@ -14,7 +14,6 @@
 -- premium chega por state.passes.SeasonPass (MonetizationService, como os outros
 -- passes) e é lida na hora do resgate — nunca é salva no perfil.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = require(ReplicatedStorage.Shared.Config.Game)
@@ -23,7 +22,7 @@ local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 local Logger = require(ReplicatedStorage.Shared.Util.Logger)
-local GameService = require(script.Parent.GameService)
+local GameService = require(script.Parent.GameService) :: any -- ciclo: ver D-063
 local CompetitionService = require(script.Parent.CompetitionService)
 
 local log = Logger.new("SeasonPass")
@@ -190,7 +189,7 @@ function SeasonPassService.Init()
 		Net.FireClient("Notice", player, "PassClaimed", { tier = tier, track = track, text = text })
 		-- Grava na hora: o resgate não pode se perder se o jogador sair em seguida.
 		-- (require tardio: DataService requer GameService; no topo seria ciclo.)
-		local DataService = require(script.Parent.DataService)
+		local DataService = require(script.Parent.DataService) :: any -- ciclo: ver D-063
 		local ok = pcall(function()
 			return DataService.SaveNow(player)
 		end)

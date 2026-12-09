@@ -17,9 +17,9 @@ local SpawnRules = require(ReplicatedStorage.Shared.Logic.SpawnRules)
 local SessionLock = require(ReplicatedStorage.Shared.Logic.SessionLock)
 local Logger = require(ReplicatedStorage.Shared.Util.Logger)
 local Net = require(ReplicatedStorage.Shared.Net)
-local GameService = require(script.Parent.GameService)
+local GameService = require(script.Parent.GameService) :: any -- ciclo: ver D-063
 local PlotService = require(script.Parent.PlotService)
-local SeasonPassService = require(script.Parent.SeasonPassService)
+local SeasonPassService = require(script.Parent.SeasonPassService) :: any -- ciclo: ver D-063
 local TestMode = require(script.Parent.Parent.Lib.TestMode)
 
 local log = Logger.new("DataService")

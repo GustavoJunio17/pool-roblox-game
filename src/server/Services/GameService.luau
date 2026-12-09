@@ -256,7 +256,7 @@ local function refreshFriends()
 		for other in states do
 			if other ~= player then
 				local ok, friends = pcall(function()
-					return player:IsFriendsWith(other.UserId)
+					return player:IsFriendsWithAsync(other.UserId)
 				end)
 				if ok and friends then
 					count += 1
@@ -591,7 +591,7 @@ function GameService.Init()
 	CompetitionService.SetRacePayer(payRace)
 	-- Passe da Temporada (v0.19.0): carregado aqui (ver o comentário no topo) —
 	-- o SeasonPassService requer o GameService, então o require no topo travaria.
-	SeasonPassService = require(script.Parent.SeasonPassService)
+	SeasonPassService = require(script.Parent.SeasonPassService) :: any -- ciclo: ver D-063
 	-- Quando um evento começa (v0.18.0), ele aplica mutações Festiva nas piscinas de
 	-- todo mundo — é o "clima" que deixa as bolinhas mais valiosas por um tempo.
 	CompetitionService.SetEventStartListener(function(_definition: any)
@@ -673,7 +673,7 @@ function GameService.Init()
 			sendPool(player, state)
 			refresh(player, state)
 			-- require tardio: DataService requer GameService; no topo seria ciclo
-			local DataService = require(script.Parent.DataService)
+			local DataService = require(script.Parent.DataService) :: any -- ciclo: ver D-063
 			DataService.SaveNow(player)
 			Net.FireClient("PlotClaimed", player, { ok = true, plot = index })
 		else
@@ -937,7 +937,10 @@ function GameService.Start()
 			-- Um erro num tick não pode matar o loop do jogo inteiro (v0.19.2):
 			-- registra e continua. Sem isso, um único erro travava a coleta de
 			-- todo o servidor para sempre.
-			local ok, err = pcall(step, player, state, dt)
+			local ok, err = pcall(function()
+				step(player, state, dt)
+				return nil
+			end)
 			if not ok then
 				log:error(string.format("tick falhou para %s: %s", player.DisplayName, tostring(err)))
 			end
