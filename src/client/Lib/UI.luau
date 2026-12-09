@@ -97,12 +97,17 @@ end
 function UI.fitText(label: TextLabel | TextButton, minSize: number?): TextLabel | TextButton
 	local constraint = label:FindFirstChildOfClass("UITextSizeConstraint")
 	if not constraint then
-		constraint = Instance.new("UITextSizeConstraint")
-		constraint.Parent = label
+		local created = Instance.new("UITextSizeConstraint") :: UITextSizeConstraint
+		created.Parent = label
+		constraint = created
 	end
-	constraint.MaxTextSize = label.TextSize
-	constraint.MinTextSize = minSize or 10
-	label.TextScaled = true
+	local c = constraint :: UITextSizeConstraint
+	c.MaxTextSize = label.TextSize
+	c.MinTextSize = minSize or 10
+	-- TextScaled existe nos dois, mas o verificador não escreve numa união de duas
+	-- classes: o cast é só para o verificador (ver D-063).
+	local target = label :: TextLabel
+	target.TextScaled = true
 	return label
 end
 
@@ -133,15 +138,17 @@ end
 function UI.pulse(target: GuiObject)
 	local scale = target:FindFirstChild("Pulse") :: UIScale?
 	if not scale then
-		scale = Instance.new("UIScale")
-		scale.Name = "Pulse"
-		scale.Parent = target
+		local created = Instance.new("UIScale") :: UIScale
+		created.Name = "Pulse"
+		created.Parent = target
+		scale = created
 	end
-	scale.Scale = 1
-	UI.tween(scale, 0.12, { Scale = 1.07 })
+	local s = scale :: UIScale
+	s.Scale = 1
+	UI.tween(s, 0.12, { Scale = 1.07 })
 	task.delay(0.12, function()
-		if scale.Parent then
-			UI.tween(scale, 0.15, { Scale = 1 })
+		if s.Parent then
+			UI.tween(s, 0.15, { Scale = 1 })
 		end
 	end)
 end
@@ -150,12 +157,14 @@ end
 function UI.popIn(target: GuiObject, from: number?)
 	local scale = target:FindFirstChild("PopIn") :: UIScale?
 	if not scale then
-		scale = Instance.new("UIScale")
-		scale.Name = "PopIn"
-		scale.Parent = target
+		local created = Instance.new("UIScale") :: UIScale
+		created.Name = "PopIn"
+		created.Parent = target
+		scale = created
 	end
-	scale.Scale = from or 0.85
-	UI.tween(scale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+	local s = scale :: UIScale
+	s.Scale = from or 0.85
+	UI.tween(s, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
 -- Clarão rápido num botão (compra/venda/resgate): pisca branco e volta à cor.
@@ -438,10 +447,7 @@ function UI.icon(parent: Instance, kind: string, size: number, main: Color3?, ac
 	holder.BackgroundTransparency = 1
 	holder.Parent = parent
 	local color = main or ICON_COLORS[kind] or C.white
-	local contrast = accent
-	if contrast == nil then
-		contrast = if kind == "coin" then C.ink else C.white
-	end
+	local contrast: Color3 = accent or (if kind == "coin" then C.ink else C.white)
 	draw(kind, holder, color, contrast)
 	return holder
 end

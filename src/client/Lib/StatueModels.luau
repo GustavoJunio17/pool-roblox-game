@@ -26,8 +26,8 @@ local WOOD = Color3.fromRGB(170, 115, 68)
 -- Cada estátua é montada em volta da origem, olhando para -Z. `s` é o tamanho.
 type Build = (model: Model, s: number, color: Color3) -> BasePart
 
-local function blob(model: Model, s: number, center: Vector3, size: Vector3, color: Color3, turn: CFrame?): Part
-	return Shapes.oval(model, size * s, CFrame.new(center * s) * (turn or CFrame.identity), color)
+local function blob(model: Model, s: number, center: Vector3, size: Vector3, color: Color3, turn: CFrame?, material: Enum.Material?): Part
+	return Shapes.oval(model, size * s, CFrame.new(center * s) * (turn or CFrame.identity), color, material)
 end
 
 local builders: { [string]: Build } = {
@@ -81,7 +81,7 @@ local builders: { [string]: Build } = {
 
 	Tesouro = function(model, s, color)
 		local body = Shapes.block(model, Vector3.new(2, 1.2, 1.4) * s, CFrame.new(0, 0.6 * s, 0), WOOD, Enum.Material.WoodPlanks)
-		blob(model, s, Vector3.new(0, 1.4, 0), Vector3.new(2, 1, 1.4), WOOD:Lerp(WHITE, 0.2), Enum.Material.WoodPlanks)
+		blob(model, s, Vector3.new(0, 1.4, 0), Vector3.new(2, 1, 1.4), WOOD:Lerp(WHITE, 0.2), nil, Enum.Material.WoodPlanks)
 		Shapes.block(model, Vector3.new(2.1, 0.25, 1.5) * s, CFrame.new(0, 1.15 * s, 0), GOLD, Enum.Material.Metal)
 		Shapes.block(model, Vector3.new(0.4, 0.6, 0.2) * s, CFrame.new(0, 1 * s, -0.75 * s), GOLD, Enum.Material.Metal)
 		return body
