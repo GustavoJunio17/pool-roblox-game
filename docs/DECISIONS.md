@@ -387,3 +387,59 @@
   `blob` ganhou o parâmetro `material` e repassa para `Shapes.oval`).
   Verificação no Linux com luau-lsp 1.70.1 e rojo 7.7.1: 215 testes, 0 falhas;
   análise 0 diagnósticos; `rojo build` gera o `.rbxl`.
+- **D-064** (v0.20.0) 5 formatos orgânicos de piscina, a pedido do Hugo com 5 fotos
+  de referência: **Coração** (dois círculos em cima + triângulo invertido embaixo),
+  **Pino** (círculo pequeno da cabeça em cima + pescoço + elipse larga do corpo
+  embaixo, como o pino de boliche), **Gato** (elipse do corpo + dois triângulos das
+  orelhas em cima), **Serpentina** (faixa em S, |v − 0,42·sin(u·π)| ≤ 0,30) e
+  **Orgânica** (3 elipses sobrepostas + o círculo do spa acoplado embaixo). As
+  máscaras usam coordenadas normalizadas (u = x/(size/2), v = z/(size/2)), para a
+  silhueta não depender do tier da grade (28/32/36). Contagens ativas na grade 28:
+  Orgânica 322, Serpentina 232, Pino 354, Gato 366, Coração 426 (30%–54% da grade,
+  na faixa dos formatos antigos).
+
+  Restrição que moldou o desenho: a célula do meio da borda esquerda tem que ser
+  ativa em todos os formatos (é onde o PlotService ancora as escadas). Um corpo
+  compacto e centrado nunca alcançaria a borda — por isso o corpo do Pino, do Gato
+  e do Coração encosta na grade dos dois lados no meio, e o triângulo do Coração
+  nasce largo no meio e afunila até a ponta. O Coração quase perdeu o bico entre
+  os lóbulos: com os centros em ±0,46 e raio 0,45 o vão era mais estreito que uma
+  célula e a grade fundia os dois lóbulos; com centros em ±0,5 e raio 0,42 o bico
+  aparece. Escadas: Orgânica só na esquerda; Serpentina, Pino, Gato e Coração na
+  esquerda e na direita; nenhuma em cima ou embaixo (ver comentário no PlotService).
+
+  Ciclo do hash: 2654435761 ≡ 10 (mod 11) ≡ -1, então o índice é ((-seed) mod 11)
+  + 1 e o sorteio repete a cada 11 fases; cada rebirth desloca 1 casa (1000 ≡ 10
+  ≡ -1 mod 11). Fases 3–13: Pino, Serpentina, Orgânica, L, Losango, Cruz,
+  Retangular, Redonda, Quadrada, Coração, Gato; fase 14 volta a Pino. Fases 1–2
+  continuam sempre Quadrada.
+
+  Mecânica de zona (padrão D-060, uma por formato, posicional, nunca muda a
+  contagem): Coração +20% coleta nos lóbulos; Pino +30% coleta na cabeça; Gato
+  +30% valor nas orelhas; Serpentina +20% coleta na crista central da faixa
+  (|v − 0,42·sin(u·π)| ≤ 0,12); Orgânica +30% valor no círculo do spa. A geometria
+  da zona é a mesma da máscara (duplicada em ZoneMechanics.inZone, com comentário
+  apontando para PoolShapes.mask). Portões na mesma escada dos antigos: Pino como
+  a Cruz (rebirth 1 / 8 missões), Serpentina como o Losango (rebirth 1 / 12),
+  Orgânica e Coração como o L (rebirth 2 / 18), Gato como os Planetas (rebirth 2 /
+  24). A tabela de zonas vive em dois lugares — ZoneMechanics.DEFAULTS e
+  Game.Zone (a integração da v0.19.0 moveu os DEFAULTS para a config, e
+  ZoneMechanics.new(Config) usa a config) — os 5 formatos foram incluídos nos dois.
+
+  Índice de coleção: formatos 6 → 11, total 52 → 57 entradas; `formatFirstPhase`
+  varre as fases 3–13 e `formatSource` fala em ciclo de 11 com 1 casa por rebirth.
+  Testes: 223 puros, 0 falhas (8 novos: silhueta por marcos, contagem sã nos 3
+  tiers, espelhamento, sequência do hash 3–13, portões e as 5 zonas dentro/fora).
+  Detalhe de Luau: chaves de tabela com acento (`Orgânica`, `Coração`) não são
+  identificadores válidos — no mapa de `formatFirstPhase` elas vão entre colchetes
+  (`["Orgânica"] = 5`).
+
+  Cubos verdes: as células INATIVAS da máscara eram colunas sólidas de grama
+  (`PitCover`, verde 100/180/75) — no L da fase 5, a região inativa aparecia
+  como cubos e quadrados verdes dentro da piscina. Agora são do azulejo azul das
+  paredes do poço (70/170/225, Marble): a célula inativa lê como prateleira rasa
+  da própria piscina. Sem isso os formatos orgânicos seriam piores que o L — a
+  Serpentina tem ~70% de células inativas. Geometria idêntica, só cor e material.
+
+  (Renumerada de D-063 para D-064 no rebase sobre a v0.19.3, que já usava D-063
+  para a configuração de tipos.)

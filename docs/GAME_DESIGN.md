@@ -81,10 +81,10 @@ Cada jogador tem a sua piscina, lado a lado (decisão do dono do projeto). Dispu
 ## Fases e conteúdo
 Itens por fase: 8 mil, 20 mil, 30 mil, 50 mil, 120 mil, 250 mil, 500 mil, 1 milhão, 2 milhões e segue 1-2-5; cada
 item vale +5% por fase. A contagem é sempre real: 1 item coletado é 1 item na mochila e na venda, sem
-multiplicador escondido. Cada fase tem um formato (Quadrada, Redonda, Retangular, Cruz, Losango ou L),
+multiplicador escondido. Cada fase tem um formato (Quadrada, Redonda, Retangular, Cruz, Losango, L,
+Orgânica, Serpentina, Pino, Gato ou Coração),
 determinístico pela fase e pelos rebirths: fases 1-2 são sempre Quadrada (quadrado aberto, sem ilha no
-meio) e a partir da fase 3 o hash sorteia entre os 6 (3..8 = Cruz, Losango, L, Quadrada, Redonda,
-Retangular, repetindo). A grade cresce com o tier (28 nas fases 1-3, 32 nas 4-6, 36 nas 7+; no máximo
+meio) e a partir da fase 3 o hash sorteia entre os 11 (3..13 = Pino, Serpentina, Orgânica, L, Losango, Cruz, Retangular, Redonda, Quadrada, Coração, Gato, repetindo). A grade cresce com o tier (28 nas fases 1-3, 32 nas 4-6, 36 nas 7+; no máximo
 57,6 x 57,6 studs). O poço é fundo e o nível desce conforme se retira; há escadas nos meios das bordas
 ativas e o botão Subir no fundo. Na tela, desenhar 1 milhão de bolinhas é impossível, então o cliente só
 desenha as camadas do topo e o nível visual desce proporcionalmente ao que falta — o HUD e a economia usam
@@ -105,6 +105,11 @@ jogador novo aprende a base antes de ganhar bônus de zona.
 | Cruz | Encruzilhada | cruzamento dos braços | coleta +30% |
 | Losango | Fundo profundo | centro | valor +25% |
 | L | Bolso do canto | canto dos braços | valor +30% |
+| Orgânica | Spa | círculo do spa | valor +30% |
+| Serpentina | Crista | crista central da faixa | coleta +20% |
+| Pino | Cabeça do pino | cabeça (círculo de cima) | coleta +30% |
+| Gato | Orelhas | triângulos das orelhas | valor +30% |
+| Coração | Lóbulos | dois círculos de cima | coleta +20% |
 
 | Tema | Mecânica | Efeito |
 |---|---|---|
@@ -117,8 +122,8 @@ jogador novo aprende a base antes de ganhar bônus de zona.
 | Planetas | Gravidade baixa | coleta +15% |
 
 As mecânicas das zonas mais fundas são destravadas por rebirth ou missões:
-Cruz, Losango, Gelo e Ouro no rebirth 1 (ou 8–12 missões); L, Cristais e
-Planetas no rebirth 2 (ou 18–24 missões). Quem já completou a escada 1–9 uma
+Cruz, Losango, Pino, Serpentina, Gelo e Ouro no rebirth 1 (ou 8–12 missões); L, Orgânica,
+Coração, Gato, Cristais e Planetas no rebirth 2 (ou 18–24 missões). Quem já completou a escada 1–9 uma
 vez destrava tudo (os saves antigos não perdem nada: as formas e os temas não
 mudam, só o bônus novo é que passa a valer). No celular o efeito é 60% do
 valor (1.25 vira 1.15). A coleta dos pets e do Coletor Automático não usa a
@@ -235,9 +240,9 @@ Cada espécie anima o modelo inteiro do seu jeito (`src/shared/Logic/PetAnimatio
 
 ## Índice de coleção (v0.19.0)
 A janela Coleção mostra tudo que existe para juntar no jogo, com % de conclusão,
-selos e a lista do que falta com onde conseguir. São 52 entradas: 9 espécies de pet
+selos e a lista do que falta com onde conseguir. São 57 entradas: 9 espécies de pet
 x 3 graus (Normal, Dourado, Arco-íris) = 27, 9 Brilhantes (um por espécie), 3
-variantes de bolinha (Dourada, Arco-íris, Festiva), 7 temas e 6 formatos. A
+variantes de bolinha (Dourada, Arco-íris, Festiva), 7 temas e 11 formatos. A
 descoberta fica guardada mesmo que o pet saia do inventário (presente ou fusão):
 o índice é memória, não inventário. Saves antigos ganham o progresso retroativo
 que dá para derivar (pets que ainda têm, tema atual, fase 1 limpa); formatos
@@ -260,7 +265,7 @@ guardava isso.
   exige limpar uma piscina nele. Quem falta mostra as fases do ciclo (ex.:
   Planetas nas fases 7, 14, 21...).
 - **Formatos:** contam quando a piscina é limpa naquele formato. Quem falta mostra
-  onde cai (ex.: Cruz na fase 3; Quadrada nas fases 1-2, sempre).
+  onde cai (ex.: Pino na fase 3, Cruz na fase 8; Quadrada nas fases 1-2, sempre).
 - **Selos:** um por tema (piscina limpa no tema) e marcos de colecionador a 25%,
   50%, 75% e 100% ("Colecionador Iniciante", "Colecionador", "Colecionador
   Veterano", "Mestre Colecionador"). Selos são só coleção: não dão bônus, para
